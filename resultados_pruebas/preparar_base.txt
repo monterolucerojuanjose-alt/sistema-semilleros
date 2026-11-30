@@ -1,0 +1,4 @@
+Copiando semilleros_db → semilleros_db_test
+Listo. Ahora puedes ejecutar:
+  php vendor/bin/phpunit -c phpunit.usabilidad.xml
+    codigo de salida: 0

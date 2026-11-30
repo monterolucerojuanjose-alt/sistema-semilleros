@@ -210,7 +210,7 @@ php artisan user:assign-role usuario@ejemplo.com Administrador
 
 ### Ejecutar seeder de roles y permisos
 ```bash
-php artisan db:seed --class=RolePermissionSeeder
+php artisan db:seed --class=RolesAndPermissionsSeeder
 ```
 
 ## Middleware Personalizado

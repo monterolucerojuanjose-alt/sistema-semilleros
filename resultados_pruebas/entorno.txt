@@ -1,0 +1,4 @@
+Fecha: 2026-11-15 20:19:02 -05
+Equipo: macOS 26.6.2
+PHP 8.4.25 (cli) (built: Aug 25 2026 18:15:03) (NTS)
+mysql from 12.3.3-MariaDB, client 15.2 for osx10.21 (arm64) using  EditLine wrapper

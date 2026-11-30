@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="/Users/montero/Documents/Tesis/SEMILLEROS (1)/phpunit.xml" tests="30" assertions="76" errors="0" failures="0" skipped="0" time="1.504183">
+    <testsuite name="Unit" tests="1" assertions="1" errors="0" failures="0" skipped="0" time="0.000842">
+      <testsuite name="Tests\Unit\ExampleTest" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Unit/ExampleTest.php" tests="1" assertions="1" errors="0" failures="0" skipped="0" time="0.000842">
+        <testcase name="test_that_true_is_true" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Unit/ExampleTest.php" line="12" class="Tests\Unit\ExampleTest" classname="Tests.Unit.ExampleTest" assertions="1" time="0.000842"/>
+      </testsuite>
+    </testsuite>
+    <testsuite name="Feature" tests="29" assertions="75" errors="0" failures="0" skipped="0" time="1.503341">
+      <testsuite name="Tests\Feature\Auth\AuthenticationTest" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/Auth/AuthenticationTest.php" tests="4" assertions="8" errors="0" failures="0" skipped="0" time="0.420570">
+        <testcase name="test_login_screen_can_be_rendered" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/Auth/AuthenticationTest.php" line="13" class="Tests\Feature\Auth\AuthenticationTest" classname="Tests.Feature.Auth.AuthenticationTest" assertions="1" time="0.171223"/>
+        <testcase name="test_users_can_authenticate_using_the_login_screen" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/Auth/AuthenticationTest.php" line="20" class="Tests\Feature\Auth\AuthenticationTest" classname="Tests.Feature.Auth.AuthenticationTest" assertions="3" time="0.016371"/>
+        <testcase name="test_users_can_not_authenticate_with_invalid_password" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/Auth/AuthenticationTest.php" line="33" class="Tests\Feature\Auth\AuthenticationTest" classname="Tests.Feature.Auth.AuthenticationTest" assertions="1" time="0.216802"/>
+        <testcase name="test_users_can_logout" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/Auth/AuthenticationTest.php" line="45" class="Tests\Feature\Auth\AuthenticationTest" classname="Tests.Feature.Auth.AuthenticationTest" assertions="3" time="0.016175"/>
+      </testsuite>
+      <testsuite name="Tests\Feature\Auth\EmailVerificationTest" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/Auth/EmailVerificationTest.php" tests="3" assertions="6" errors="0" failures="0" skipped="0" time="0.038895">
+        <testcase name="test_email_verification_screen_can_be_rendered" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/Auth/EmailVerificationTest.php" line="16" class="Tests\Feature\Auth\EmailVerificationTest" classname="Tests.Feature.Auth.EmailVerificationTest" assertions="1" time="0.017568"/>
+        <testcase name="test_email_can_be_verified" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/Auth/EmailVerificationTest.php" line="25" class="Tests\Feature\Auth\EmailVerificationTest" classname="Tests.Feature.Auth.EmailVerificationTest" assertions="4" time="0.013497"/>
+        <testcase name="test_email_is_not_verified_with_invalid_hash" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/Auth/EmailVerificationTest.php" line="44" class="Tests\Feature\Auth\EmailVerificationTest" classname="Tests.Feature.Auth.EmailVerificationTest" assertions="1" time="0.007830"/>
+      </testsuite>
+      <testsuite name="Tests\Feature\Auth\PasswordConfirmationTest" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/Auth/PasswordConfirmationTest.php" tests="3" assertions="4" errors="0" failures="0" skipped="0" time="0.227323">
+        <testcase name="test_confirm_password_screen_can_be_rendered" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/Auth/PasswordConfirmationTest.php" line="13" class="Tests\Feature\Auth\PasswordConfirmationTest" classname="Tests.Feature.Auth.PasswordConfirmationTest" assertions="1" time="0.008060"/>
+        <testcase name="test_password_can_be_confirmed" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/Auth/PasswordConfirmationTest.php" line="22" class="Tests\Feature\Auth\PasswordConfirmationTest" classname="Tests.Feature.Auth.PasswordConfirmationTest" assertions="2" time="0.006778"/>
+        <testcase name="test_password_is_not_confirmed_with_invalid_password" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/Auth/PasswordConfirmationTest.php" line="34" class="Tests\Feature\Auth\PasswordConfirmationTest" classname="Tests.Feature.Auth.PasswordConfirmationTest" assertions="1" time="0.212485"/>
+      </testsuite>
+      <testsuite name="Tests\Feature\Auth\PasswordResetTest" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/Auth/PasswordResetTest.php" tests="4" assertions="8" errors="0" failures="0" skipped="0" time="0.695429">
+        <testcase name="test_reset_password_link_screen_can_be_rendered" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/Auth/PasswordResetTest.php" line="15" class="Tests\Feature\Auth\PasswordResetTest" classname="Tests.Feature.Auth.PasswordResetTest" assertions="1" time="0.015501"/>
+        <testcase name="test_reset_password_link_can_be_requested" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/Auth/PasswordResetTest.php" line="22" class="Tests\Feature\Auth\PasswordResetTest" classname="Tests.Feature.Auth.PasswordResetTest" assertions="1" time="0.225591"/>
+        <testcase name="test_reset_password_screen_can_be_rendered" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/Auth/PasswordResetTest.php" line="33" class="Tests\Feature\Auth\PasswordResetTest" classname="Tests.Feature.Auth.PasswordResetTest" assertions="2" time="0.224473"/>
+        <testcase name="test_password_can_be_reset_with_valid_token" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/Auth/PasswordResetTest.php" line="50" class="Tests\Feature\Auth\PasswordResetTest" classname="Tests.Feature.Auth.PasswordResetTest" assertions="4" time="0.229864"/>
+      </testsuite>
+      <testsuite name="Tests\Feature\Auth\PasswordUpdateTest" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/Auth/PasswordUpdateTest.php" tests="2" assertions="8" errors="0" failures="0" skipped="0" time="0.030580">
+        <testcase name="test_password_can_be_updated" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/Auth/PasswordUpdateTest.php" line="14" class="Tests\Feature\Auth\PasswordUpdateTest" classname="Tests.Feature.Auth.PasswordUpdateTest" assertions="4" time="0.019366"/>
+        <testcase name="test_correct_password_must_be_provided_to_update_password" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/Auth/PasswordUpdateTest.php" line="34" class="Tests\Feature\Auth\PasswordUpdateTest" classname="Tests.Feature.Auth.PasswordUpdateTest" assertions="4" time="0.011214"/>
+      </testsuite>
+      <testsuite name="Tests\Feature\Auth\RegistrationTest" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/Auth/RegistrationTest.php" tests="2" assertions="4" errors="0" failures="0" skipped="0" time="0.017328">
+        <testcase name="test_registration_screen_can_be_rendered" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/Auth/RegistrationTest.php" line="12" class="Tests\Feature\Auth\RegistrationTest" classname="Tests.Feature.Auth.RegistrationTest" assertions="1" time="0.008902"/>
+        <testcase name="test_new_users_can_register" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/Auth/RegistrationTest.php" line="19" class="Tests\Feature\Auth\RegistrationTest" classname="Tests.Feature.Auth.RegistrationTest" assertions="3" time="0.008426"/>
+      </testsuite>
+      <testsuite name="Tests\Feature\Auth\RegistrationWithRolesTest" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/Auth/RegistrationWithRolesTest.php" tests="1" assertions="4" errors="0" failures="0" skipped="0" time="0.009681">
+        <testcase name="test_new_users_can_register_even_when_roles_have_not_been_seeded" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/Auth/RegistrationWithRolesTest.php" line="12" class="Tests\Feature\Auth\RegistrationWithRolesTest" classname="Tests.Feature.Auth.RegistrationWithRolesTest" assertions="4" time="0.009681"/>
+      </testsuite>
+      <testsuite name="Tests\Feature\EventoManagementTest" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/EventoManagementTest.php" tests="2" assertions="5" errors="0" failures="0" skipped="0" time="0.014617">
+        <testcase name="test_only_admin_or_coordinator_can_store_events" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/EventoManagementTest.php" line="14" class="Tests\Feature\EventoManagementTest" classname="Tests.Feature.EventoManagementTest" assertions="2" time="0.008097"/>
+        <testcase name="test_admin_can_store_events" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/EventoManagementTest.php" line="30" class="Tests\Feature\EventoManagementTest" classname="Tests.Feature.EventoManagementTest" assertions="3" time="0.006520"/>
+      </testsuite>
+      <testsuite name="Tests\Feature\ExampleTest" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/ExampleTest.php" tests="1" assertions="2" errors="0" failures="0" skipped="0" time="0.004990">
+        <testcase name="test_the_application_redirects_guests_to_login" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/ExampleTest.php" line="13" class="Tests\Feature\ExampleTest" classname="Tests.Feature.ExampleTest" assertions="2" time="0.004990"/>
+      </testsuite>
+      <testsuite name="Tests\Feature\ProfileTest" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/ProfileTest.php" tests="5" assertions="21" errors="0" failures="0" skipped="0" time="0.029356">
+        <testcase name="test_profile_page_is_displayed" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/ProfileTest.php" line="13" class="Tests\Feature\ProfileTest" classname="Tests.Feature.ProfileTest" assertions="1" time="0.006537"/>
+        <testcase name="test_profile_information_can_be_updated" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/ProfileTest.php" line="24" class="Tests\Feature\ProfileTest" classname="Tests.Feature.ProfileTest" assertions="6" time="0.005970"/>
+        <testcase name="test_email_verification_status_is_unchanged_when_the_email_address_is_unchanged" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/ProfileTest.php" line="46" class="Tests\Feature\ProfileTest" classname="Tests.Feature.ProfileTest" assertions="4" time="0.005157"/>
+        <testcase name="test_user_can_delete_their_account" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/ProfileTest.php" line="64" class="Tests\Feature\ProfileTest" classname="Tests.Feature.ProfileTest" assertions="5" time="0.006028"/>
+        <testcase name="test_correct_password_must_be_provided_to_delete_account" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/ProfileTest.php" line="82" class="Tests\Feature\ProfileTest" classname="Tests.Feature.ProfileTest" assertions="5" time="0.005663"/>
+      </testsuite>
+      <testsuite name="Tests\Feature\ProyectoManagementTest" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/ProyectoManagementTest.php" tests="2" assertions="5" errors="0" failures="0" skipped="0" time="0.014571">
+        <testcase name="test_student_can_only_create_projects_in_approved_semilleros" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/ProyectoManagementTest.php" line="16" class="Tests\Feature\ProyectoManagementTest" classname="Tests.Feature.ProyectoManagementTest" assertions="2" time="0.005950"/>
+        <testcase name="test_project_creation_generates_consecutive_codes" file="/Users/montero/Documents/Tesis/SEMILLEROS (1)/tests/Feature/ProyectoManagementTest.php" line="38" class="Tests\Feature\ProyectoManagementTest" classname="Tests.Feature.ProyectoManagementTest" assertions="3" time="0.008621"/>
+      </testsuite>
+    </testsuite>
+  </testsuite>
+</testsuites>

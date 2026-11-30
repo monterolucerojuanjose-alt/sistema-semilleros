@@ -100,7 +100,36 @@
                                     </div>
 
                                     <!-- Tabla de criterios -->
-                                    <div v-if="rubricaSeleccionada" class="overflow-x-auto">
+                                    <div v-if="rubricaSeleccionada">
+                                        <!-- Celular: un bloque por criterio, para que el selector de puntaje
+                                             quede siempre a la vista (en la tabla quedaba fuera de la
+                                             pantalla y el botón Guardar seguía deshabilitado sin aviso). -->
+                                        <div class="space-y-3 md:hidden">
+                                            <div
+                                                v-for="criterio in rubricaSeleccionada.criterios"
+                                                :key="'movil-' + criterio.id"
+                                                class="rounded-lg border p-3"
+                                                :class="form.puntajes[criterio.id] ? 'border-gray-200' : 'border-amber-300 bg-amber-50'"
+                                            >
+                                                <div class="flex items-start justify-between gap-3">
+                                                    <p class="text-sm font-medium text-gray-900">{{ criterio.criterio }}</p>
+                                                    <span class="shrink-0 text-xs text-gray-500">Peso {{ criterio.peso }}%</span>
+                                                </div>
+                                                <select
+                                                    v-model="form.puntajes[criterio.id]"
+                                                    class="mt-2 w-full px-3 py-2 border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                                    :class="{ 'border-red-500': form.errors[`puntajes.${criterio.id}`] }"
+                                                >
+                                                    <option value="">Selecciona puntaje</option>
+                                                    <option v-for="puntaje in range(1, criterio.puntaje_maximo)" :key="puntaje" :value="puntaje">
+                                                        {{ puntaje }} punto{{ puntaje !== 1 ? 's' : '' }}
+                                                    </option>
+                                                </select>
+                                                <p class="mt-1 text-xs text-gray-500">Puntuación: {{ calcularPuntuacionCriterio(criterio) }}%</p>
+                                            </div>
+                                        </div>
+
+                                        <div class="hidden md:block overflow-x-auto">
                                         <table class="min-w-full divide-y divide-gray-200">
                                             <thead class="bg-gray-50">
                                                 <tr>
@@ -112,14 +141,13 @@
                                             </thead>
                                             <tbody class="bg-white divide-y divide-gray-200">
                                                 <tr v-for="criterio in rubricaSeleccionada.criterios" :key="criterio.id">
-                                                    <td class="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
+                                                    <td class="px-4 py-3 text-sm font-medium text-gray-900">
                                                         {{ criterio.criterio }}
                                                     </td>
                                                     <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-900">{{ criterio.peso }}%</td>
                                                     <td class="px-4 py-3 whitespace-nowrap">
                                                         <select
                                                             v-model="form.puntajes[criterio.id]"
-                                                            required
                                                             class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                                                             :class="{ 'border-red-500': form.errors[`puntajes.${criterio.id}`] }"
                                                         >
@@ -135,6 +163,7 @@
                                                 </tr>
                                             </tbody>
                                         </table>
+                                        </div>
 
                                         <!-- Resumen de la evaluación -->
                                         <div class="bg-gray-50 rounded-lg p-4 mt-4">
@@ -230,8 +259,13 @@
                                     </div>
                                 </div>
 
+                                <!-- Aviso: el botón Guardar sigue deshabilitado hasta calificar todos los criterios -->
+                                <p v-if="!todosLosCriteriosEvaluados && rubricaSeleccionada" class="mt-6 rounded-md bg-amber-50 border border-amber-200 px-3 py-2 text-sm text-amber-800">
+                                    Falta calificar {{ rubricaSeleccionada.criterios.length - criteriosEvaluados }} criterio(s) de la rúbrica para poder guardar.
+                                </p>
+
                                 <!-- Botones -->
-                                <div class="mt-8 flex justify-end space-x-3">
+                                <div class="mt-6 flex justify-end space-x-3">
                                     <Link
                                         :href="route('proyectos.asignados')"
                                         class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-6 py-2 rounded-md font-medium"

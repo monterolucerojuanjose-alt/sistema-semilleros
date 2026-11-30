@@ -1,0 +1,114 @@
+PHPUnit 10.5.58 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.4.25
+Configuration: /Users/montero/Documents/Tesis/SEMILLEROS (1)/phpunit.usabilidad.xml
+
+................................................................. 65 / 74 ( 87%)
+.........                                                         74 / 74 (100%)
+
+Time: 00:05.459, Memory: 200.50 MB
+
+Administrador (Tests\Usabilidad\Administrador)
+ ✔ Hu01 iniciar sesion
+ ✔ Hu02 gestionar usuarios
+ ✔ Hu03 asignar y retirar roles
+ ✔ Hu06 dashboard con estadisticas
+ ✔ Hu07 revisar auditoria
+ ✔ Las pantallas administrativas estan protegidas
+
+Coordinador (Tests\Usabilidad\Coordinador)
+ ✔ Hu10 administrar semillero
+ ✔ Hu12 cambiar estado de proyecto
+ ✔ Hu13 administrar evento
+ ✔ Hu16 asignar evaluador a una propuesta
+ ✔ Hu17 consultar resultados de evaluacion
+
+Correccion Propuesta (Tests\Usabilidad\CorreccionPropuesta)
+ ✔ Una propuesta rechazada se puede corregir y reenviar
+ ✔ El motivo del rechazo se muestra al estudiante
+
+Docente Tutor (Tests\Usabilidad\DocenteTutor)
+ ✔ Hu18 consultar sus semilleros
+ ✔ Hu20 revisar solicitud de ingreso
+ ✔ Hu21 consultar proyectos y resultados
+ ✔ El tutor no accede a funciones de otros roles
+
+Estudiante (Tests\Usabilidad\Estudiante)
+ ✔ Hu25 registrarse e iniciar sesion
+ ✔ Hu27 solicitar ingreso a un semillero
+ ✔ Hu29 crear un proyecto
+ ✔ Hu32 inscribirse en un evento
+ ✔ Hu35 consultar sus notas
+ ✔ Hu36 consultar y descargar certificados
+ ✔ El estudiante no accede a funciones de otros roles
+
+Evaluaciones Index (Tests\Usabilidad\EvaluacionesIndex)
+ ✔ La pantalla entrega resumen y rubricas
+ ✔ El filtro por rubrica funciona
+ ✔ El buscador funciona
+ ✔ El resumen del jurado combina ambas fuentes
+ ✔ Una evaluacion de evento no aparece en la tabla de proyectos
+
+Inscripciones (Tests\Usabilidad\Inscripciones)
+ ✔ El estudiante ve su listado de inscripciones
+ ✔ El detalle y el comprobante abren para toda inscripcion
+ ✔ El enlace de modelo resuelve en todas las rutas
+
+Jurado (Tests\Usabilidad\Jurado)
+ ✔ Hu22 consultar proyectos asignados
+ ✔ Hu23 hu24 evaluar con rubrica y registrar
+ ✔ Hu24 registrar evaluacion de una propuesta de evento
+ ✔ El jurado no evalua propuestas ajenas
+
+Mensajes Flash (Tests\Usabilidad\MensajesFlash)
+ ✔ El aviso de exito llega a la pantalla
+ ✔ Todas las claves de aviso estan compartidas
+
+Navegacion (Tests\Usabilidad\Navegacion)
+ ✔ Todas las opciones del menu abren with data set "Administrador"
+ ✔ Todas las opciones del menu abren with data set "Coordinador"
+ ✔ Todas las opciones del menu abren with data set "Docente/Tutor"
+ ✔ Todas las opciones del menu abren with data set "Estudiante"
+ ✔ Todas las opciones del menu abren with data set "Jurado"
+ ✔ Los formularios de creacion abren
+ ✔ El perfil abre para todos los roles
+
+Panel Inicio (Tests\Usabilidad\PanelInicio)
+ ✔ El panel entrega contenido a cada rol with data set "Administrador"
+ ✔ El panel entrega contenido a cada rol with data set "Coordinador"
+ ✔ El panel entrega contenido a cada rol with data set "Docente/Tutor"
+ ✔ El panel entrega contenido a cada rol with data set "Jurado"
+ ✔ El panel entrega contenido a cada rol with data set "Estudiante"
+ ✔ El jurado ve su trabajo pendiente
+ ✔ Los otros roles no reciben la lista del jurado
+ ✔ Las estadisticas estan restringidas
+
+Pantallas YTextos (Tests\Usabilidad\PantallasYTextos)
+ ✔ Existen todas las pantallas que piden los controladores
+ ✔ El detalle del historial abre
+ ✔ La ficha de usuario abre con sus listas
+ ✔ El paginador esta traducido
+ ✔ Ninguna pantalla paginada muestra claves crudas
+ ✔ Las pantallas de acceso estan en espanol
+ ✔ El correo de recuperacion se ve bien y en espanol
+ ✔ Los mensajes de recuperacion estan traducidos
+ ✔ Solicitar recuperacion responde en espanol
+
+Reportes Exportacion (Tests\Usabilidad\ReportesExportacion)
+ ✔ El reporte de evaluaciones se exporta en excel y pdf
+ ✔ La vista previa de evaluaciones trae la modalidad
+ ✔ Los demas reportes tambien exportan sin error
+
+Rubricas Edicion (Tests\Usabilidad\RubricasEdicion)
+ ✔ El nombre se puede corregir aunque tenga evaluaciones
+ ✔ Los criterios no cambian si la rubrica tiene evaluaciones
+ ✔ Duplicar crea una copia con los mismos criterios y editable
+ ✔ El listado siempre ofrece editar
+ ✔ Total pesos y completa llegan a la pantalla
+ ✔ Una rubrica se puede crear y editar con evento y modalidad
+ ✔ La descripcion es obligatoria al crear y al editar
+ ✔ El jurado solo ve sus propias evaluaciones en la rubrica
+ ✔ Rechaza un puntaje de un criterio de otra rubrica
+
+OK (74 tests, 660 assertions)
+    codigo de salida: 0

@@ -111,7 +111,9 @@ y además `admin@semilleros.edu` (contraseña `admin123`). Estas contraseñas so
 
 La aplicación necesita dos procesos en paralelo.
 
-**macOS / Linux**
+**macOS (doble clic):** `iniciar_sistema.command` (también `abrir_en_celular.command` para verlo desde el celular y `recompilar_interfaz.command` tras cambiar archivos `.vue`).
+
+**macOS / Linux (terminal)**
 
 ```bash
 ./iniciar.sh
@@ -268,6 +270,7 @@ Asegúrese de que `npm run dev` esté en ejecución, o compile los assets con `n
 
 - [docs/evidencia/](docs/evidencia/README.md) — Evidencia de funcionamiento del prototipo (video del recorrido completo y certificado generado)
 - [docs/INSTALACION.md](docs/INSTALACION.md) — Tutorial de instalación en un computador personal y en un servidor ([versión PDF](docs/Tutorial_de_Instalacion_Sistema_Semilleros.pdf))
+- [docs/GUIA_EXPOSICION.md](docs/GUIA_EXPOSICION.md) — Mapa del proyecto (dónde está cada cosa), guion de demostración y preguntas probables
 - [docs/manual/Manual_de_Usuario_Sistema_Semilleros.pdf](docs/manual/Manual_de_Usuario_Sistema_Semilleros.pdf) — Manual de usuario
 - [docs/ANEXO_ARQUITECTURA_TESIS.md](docs/ANEXO_ARQUITECTURA_TESIS.md) — Anexo de arquitectura
 - [docs/DIAGRAMAS_ARQUITECTURA_TESIS.md](docs/DIAGRAMAS_ARQUITECTURA_TESIS.md) — Diagramas del sistema
