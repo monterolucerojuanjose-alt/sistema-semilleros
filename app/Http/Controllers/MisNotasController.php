@@ -34,11 +34,10 @@ use Inertia\Response;
 class MisNotasController extends Controller
 {
     /**
-     * Nota mínima para dar por aprobada una evaluación.
-     *
-     * Corresponde a la escala institucional de 0.0 a 100.0. Se declara como
-     * constante para que el criterio de aprobación esté en un único sitio,
-     * y además se envía a la pantalla para que allí no se repita el número.
+     * Nota mínima por defecto para dar por aprobada una evaluación (escala
+     * 0–100). Se usa para los proyectos de semillero; en los EVENTOS cada uno
+     * define la suya al crear la rúbrica (eventos.nota_aprobatoria), porque
+     * cada evento es diferente.
      */
     private const NOTA_APROBATORIA = 60.0;
 
@@ -113,7 +112,7 @@ class MisNotasController extends Controller
             )
 
             // Se piden solo las columnas necesarias de cada relación.
-            ->with(['evento:id,titulo', 'evaluador:id,name'])
+            ->with(['evento:id,titulo,nota_aprobatoria', 'evaluador:id,name', 'segundoEvaluador:id,name'])
             ->get()
 
             // Conversión a la estructura común que entiende la pantalla.
@@ -132,11 +131,14 @@ class MisNotasController extends Controller
                 // el evento fue eliminado, se muestra un texto en lugar de
                 // dejar la pantalla en blanco por leer una propiedad de null.
                 'contexto' => $p->evento?->titulo ?? 'Evento eliminado',
-                'evaluador' => $p->evaluador?->name,
+                'evaluador' => $p->nombresEvaluadores(),
 
                 // Mientras no esté evaluada no se envía nota: un cero haría
                 // creer al estudiante que ya lo calificaron y reprobó.
                 'nota' => $evaluadas ? (float) $p->nota_final : null,
+
+                // La nota mínima la fija cada evento.
+                'nota_aprobatoria' => (float) ($p->evento?->nota_aprobatoria ?? self::NOTA_APROBATORIA),
 
                 // Para las evaluadas interesa cuándo se calificó; para las
                 // pendientes, desde cuándo esperan.
@@ -176,6 +178,7 @@ class MisNotasController extends Controller
                 'contexto' => $e->proyecto?->semillero?->nombre ?? 'Sin semillero',
                 'evaluador' => $e->jurado?->name,
                 'nota' => $evaluadas ? (float) $e->nota_final : null,
+                'nota_aprobatoria' => self::NOTA_APROBATORIA,
 
                 // Aquí se usa «updated_at» como fecha de calificación: es el
                 // momento en que el jurado cerró la evaluación, porque esta
@@ -204,6 +207,7 @@ class MisNotasController extends Controller
         // «filter» descarta los valores nulos antes de calcular. Sin este
         // paso, una nota ausente contaría como cero y hundiría el promedio.
         $notas = $evaluadas->pluck('nota')->filter(fn ($n) => $n !== null);
+        $conNota = $evaluadas->filter(fn ($fila) => $fila['nota'] !== null);
 
         return [
             'total' => $evaluadas->count(),
@@ -215,7 +219,8 @@ class MisNotasController extends Controller
             'promedio' => $notas->isEmpty() ? null : round($notas->avg(), 2),
             'mejor_nota' => $notas->isEmpty() ? null : round($notas->max(), 2),
 
-            'aprobadas' => $notas->filter(fn ($n) => $n >= self::NOTA_APROBATORIA)->count(),
+            // Cada nota se compara con el mínimo de SU evento.
+            'aprobadas' => $conNota->filter(fn ($fila) => $fila['nota'] >= $fila['nota_aprobatoria'])->count(),
         ];
     }
 
@@ -244,11 +249,9 @@ class MisNotasController extends Controller
                 ->with('error', 'Esta propuesta aún no ha sido evaluada.');
         }
 
-        $propuesta->load(['evento:id,titulo', 'evaluador:id,name']);
+        $propuesta->load(['evento:id,titulo,nota_aprobatoria', 'evaluador:id,name', 'segundoEvaluador:id,name']);
 
-        // Desde que las propuestas de evento se califican con rúbrica, el
-        // puntaje de cada criterio queda en «evaluaciones». Se toma la última.
-        $evaluacion = Evaluacion::where('evento_participante_id', $propuesta->id)->latest('id')->first();
+        $rubricas = $propuesta->desgloseDeEvaluadores();
 
         $datos = array_filter([
             'Modalidad' => $propuesta->modalidad,
@@ -264,16 +267,17 @@ class MisNotasController extends Controller
             'descripcion' => $propuesta->descripcion_proyecto,
             'contexto_etiqueta' => 'Evento',
             'contexto' => $propuesta->evento?->titulo ?? 'Evento eliminado',
-            'evaluador' => $propuesta->evaluador?->name,
+            'evaluador' => $propuesta->nombresEvaluadores(),
             'fecha' => $propuesta->fecha_evaluacion,
             'nota' => (float) $propuesta->nota_final,
-            'rubrica' => $evaluacion?->desglosePorCriterio(),
+            'nota_aprobatoria' => (float) ($propuesta->evento?->nota_aprobatoria ?? self::NOTA_APROBATORIA),
+            'rubrica' => $rubricas->count() === 1 ? $rubricas->first() : null,
+            'rubricas' => $rubricas,
             'retroalimentacion' => array_values(array_filter([
-                $this->bloque('Análisis general', $propuesta->analisis_proyecto, 'neutro'),
+                $this->bloque('Análisis general', $propuesta->analisis_proyecto ?? ($rubricas->first()['observaciones'] ?? null), 'neutro'),
                 $this->bloque('Fortalezas', $propuesta->fortalezas, 'positivo'),
                 $this->bloque('Aspectos por mejorar', $propuesta->debilidades, 'mejora'),
                 $this->bloque('Recomendaciones', $propuesta->recomendaciones, 'sugerencia'),
-                $this->bloque('Observaciones del jurado', $evaluacion?->observaciones, 'neutro'),
             ])),
             'datos' => collect($datos)->map(fn ($valor, $etiqueta) => ['etiqueta' => $etiqueta, 'valor' => $valor])->values(),
             'archivo_url' => $propuesta->archivo_proyecto ? asset('storage/' . $propuesta->archivo_proyecto) : null,
@@ -324,7 +328,7 @@ class MisNotasController extends Controller
     {
         return Inertia::render('Estudiante/DetalleNota', [
             'nota' => $nota,
-            'notaAprobatoria' => self::NOTA_APROBATORIA,
+            'notaAprobatoria' => (float) ($nota['nota_aprobatoria'] ?? self::NOTA_APROBATORIA),
         ]);
     }
 

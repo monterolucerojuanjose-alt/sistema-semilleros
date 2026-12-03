@@ -16,7 +16,7 @@ class TestDataSeeder extends Seeder
     {
         // 1. Crear usuario jurado
         $jurado = User::firstOrCreate(
-            ['email' => 'jurado@semilleros.edu'],
+            ['email' => 'jurado@umariana.edu.co'],
             [
                 'name' => 'Ana Jurado',
                 'password' => Hash::make('password123'),
@@ -27,7 +27,7 @@ class TestDataSeeder extends Seeder
 
         // 2. Crear usuario estudiante
         $estudiante = User::firstOrCreate(
-            ['email' => 'estudiante@semilleros.edu'],
+            ['email' => 'estudiante2@umariana.edu.co'],
             [
                 'name' => 'Carlos Estudiante',
                 'password' => Hash::make('password123'),

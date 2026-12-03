@@ -14,6 +14,7 @@ defineProps({
     status: {
         type: String,
     },
+    mostrarDatosAcademicos: Boolean,
 });
 
 const page = usePage();
@@ -67,6 +68,7 @@ const user = computed(() => page.props.auth?.user || {});
                         <UpdateProfileInformationForm
                             :must-verify-email="mustVerifyEmail"
                             :status="status"
+                            :mostrar-datos-academicos="mostrarDatosAcademicos"
                         />
                     </div>
 

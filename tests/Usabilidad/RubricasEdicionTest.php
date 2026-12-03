@@ -92,34 +92,22 @@ class RubricasEdicionTest extends UsabilidadTestCase
         $this->assertSame('Claridad', $rubrica->criterios()->first()->criterio);
     }
 
-    /** Duplicar crea una copia editable con los mismos criterios. */
-    public function test_duplicar_crea_una_copia_con_los_mismos_criterios_y_editable(): void
+    /**
+     * Ya no hay «duplicar» ni creación suelta: las rúbricas se crean al crear
+     * un evento, y allí se reutiliza (copia) una anterior.
+     */
+    public function test_las_rubricas_no_se_crean_ni_duplican_fuera_de_un_evento(): void
     {
         $coordinador = $this->usuarioConRol('Coordinador');
         $rubrica = $this->rubricaConEvaluacion();
+        $antes = Rubrica::count();
 
-        $respuesta = $this->actingAs($coordinador)->post("/rubricas/{$rubrica->id}/duplicar")
-            ->assertSessionHasNoErrors();
+        $this->actingAs($coordinador)->post("/rubricas/{$rubrica->id}/duplicar")->assertNotFound();
+        $this->actingAs($coordinador)->post('/rubricas', ['nombre' => 'Suelta'])->assertStatus(405);
+        $this->assertSame($antes, Rubrica::count());
 
-        $copia = Rubrica::where('nombre', $rubrica->nombre.' (copia)')->firstOrFail();
-        $this->assertCount(1, $copia->criterios);
-        $this->assertSame('Claridad', $copia->criterios->first()->criterio);
-        $this->assertSame(0, $copia->evaluaciones()->count(), 'La copia no debería traer evaluaciones.');
-
-        // La redirección lleva directo a editarla.
-        $respuesta->assertRedirect(route('rubricas.edit', $copia));
-
-        // Y sus criterios sí se pueden cambiar libremente, al no tener evaluaciones.
-        $this->actingAs($coordinador)->put("/rubricas/{$copia->id}", [
-            'nombre' => $copia->nombre,
-            'descripcion' => $copia->descripcion,
-            'criterios' => [
-                ['criterio' => 'Rigor metodológico', 'peso' => 70, 'puntaje_maximo' => 10],
-                ['criterio' => 'Presentación', 'peso' => 30, 'puntaje_maximo' => 10],
-            ],
-        ])->assertSessionHasNoErrors();
-
-        $this->assertCount(2, $copia->fresh()->criterios);
+        $props = $this->abrirPagina($coordinador, '/eventos/create', 'Crear evento');
+        $this->assertNotEmpty($props['rubricasReutilizables'] ?? [], 'El formulario del evento no ofrece rúbricas para reutilizar.');
     }
 
     /** El coordinador siempre ve un botón para editar, incluso con evaluaciones. */
@@ -170,25 +158,11 @@ class RubricasEdicionTest extends UsabilidadTestCase
      * Una rúbrica se puede ligar a un evento y una modalidad, para que el
      * jurado la encuentre al calificar las propuestas de ese evento.
      */
-    public function test_una_rubrica_se_puede_crear_y_editar_con_evento_y_modalidad(): void
+    public function test_una_rubrica_se_puede_editar_con_evento_y_modalidad(): void
     {
         $coordinador = $this->usuarioConRol('Coordinador');
         $evento = Evento::first();
         $this->assertNotNull($evento, 'No hay eventos en los datos de prueba.');
-
-        $this->actingAs($coordinador)->post('/rubricas', [
-            'nombre' => 'Rúbrica ligada a un evento',
-            'descripcion' => 'Creada en la prueba de usabilidad.',
-            'evento_id' => $evento->id,
-            'modalidad' => CatalogosEvento::MODALIDADES[0],
-            'criterios' => [
-                ['criterio' => 'Claridad', 'peso' => 100, 'puntaje_maximo' => 5],
-            ],
-        ])->assertSessionHasNoErrors();
-
-        $rubrica = Rubrica::where('nombre', 'Rúbrica ligada a un evento')->firstOrFail();
-        $this->assertSame($evento->id, $rubrica->evento_id, 'No se guardó el evento de la rúbrica.');
-        $this->assertSame(CatalogosEvento::MODALIDADES[0], $rubrica->modalidad, 'No se guardó la modalidad de la rúbrica.');
 
         // El evento y la modalidad se pueden corregir aunque ya tenga evaluaciones,
         // igual que el nombre y la descripción: no afectan ninguna nota ya puesta.
@@ -208,18 +182,9 @@ class RubricasEdicionTest extends UsabilidadTestCase
      * La descripción es obligatoria: es donde el jurado lee cómo se debe
      * calificar con esa rúbrica, así que no puede quedar vacía.
      */
-    public function test_la_descripcion_es_obligatoria_al_crear_y_al_editar(): void
+    public function test_la_descripcion_es_obligatoria_al_editar(): void
     {
         $coordinador = $this->usuarioConRol('Coordinador');
-
-        $this->actingAs($coordinador)->post('/rubricas', [
-            'nombre' => 'Rúbrica sin descripción',
-            'criterios' => [
-                ['criterio' => 'Claridad', 'peso' => 100, 'puntaje_maximo' => 5],
-            ],
-        ])->assertSessionHasErrors('descripcion');
-
-        $this->assertFalse(Rubrica::where('nombre', 'Rúbrica sin descripción')->exists());
 
         $rubricaConEvaluacion = $this->rubricaConEvaluacion();
         $this->actingAs($coordinador)->put("/rubricas/{$rubricaConEvaluacion->id}", [
@@ -232,7 +197,7 @@ class RubricasEdicionTest extends UsabilidadTestCase
      * Un jurado sólo debe ver sus propias evaluaciones al abrir una rúbrica,
      * no las que pusieron otros jurados sobre el mismo proyecto o propuesta.
      */
-    public function test_el_jurado_solo_ve_sus_propias_evaluaciones_en_la_rubrica(): void
+    public function test_el_jurado_no_abre_la_seccion_de_rubricas(): void
     {
         $jurado = $this->usuarioConRol('Jurado');
         $otroJurado = \App\Models\User::whereHas('roles', fn ($q) => $q->where('name', 'Jurado'))
@@ -251,23 +216,18 @@ class RubricasEdicionTest extends UsabilidadTestCase
             ->where('id', '!=', $proyectoJurado->id)
             ->firstOrFail();
 
-        $this->actingAs($jurado)->post('/evaluaciones', [
-            'proyecto_id' => $proyectoJurado->id,
-            'rubrica_id' => $rubrica->id,
-            'puntajes' => $puntajes,
-        ])->assertSessionHasNoErrors();
+        // Evaluaciones existentes de dos jurados con esta rúbrica.
+        foreach ([[$jurado, $proyectoJurado], [$otroJurado, $proyectoOtro]] as [$j, $p]) {
+            Evaluacion::create(['proyecto_id' => $p->id, 'jurado_id' => $j->id, 'rubrica_id' => $rubrica->id, 'nota_final' => 100, 'estado' => 'Evaluado']);
+        }
 
-        $this->actingAs($otroJurado)->post('/evaluaciones', [
-            'proyecto_id' => $proyectoOtro->id,
-            'rubrica_id' => $rubrica->id,
-            'puntajes' => $puntajes,
-        ])->assertSessionHasNoErrors();
+        // La sección de rúbricas es solo de administrador y coordinador: el
+        // jurado no puede abrirla (ni ver evaluaciones ajenas por ahí).
+        $this->actingAs($jurado)->get("/rubricas/{$rubrica->id}")->assertForbidden();
 
-        $props = $this->abrirPagina($jurado, "/rubricas/{$rubrica->id}", 'Rúbrica (vista del jurado)');
+        $props = $this->abrirPagina($this->usuarioConRol('Coordinador'), "/rubricas/{$rubrica->id}", 'Rúbrica (vista del coordinador)');
         $juradosEnLaLista = collect($props['rubrica']['evaluaciones'])->pluck('jurado_id')->unique();
-
-        $this->assertTrue($juradosEnLaLista->contains($jurado->id), 'El jurado no ve ni siquiera su propia evaluación.');
-        $this->assertFalse($juradosEnLaLista->contains($otroJurado->id), 'El jurado ve evaluaciones de otro jurado en la rúbrica.');
+        $this->assertTrue($juradosEnLaLista->contains($jurado->id) && $juradosEnLaLista->contains($otroJurado->id));
     }
 
     /**

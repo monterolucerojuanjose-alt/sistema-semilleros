@@ -1,12 +1,14 @@
 # Sistema de Gestión de Semilleros de Investigación
 
-Aplicación web para la administración de semilleros de investigación: gestión de proyectos y sus versiones, inscripción de propuestas a eventos, evaluación mediante rúbricas, emisión de certificados, notificaciones, auditoría y reportes.
+Aplicación web para administrar semilleros de investigación, gestionar proyectos y sus versiones, presentar propuestas a eventos, calificar con rúbricas y emitir certificados verificables.
+
+[Guía de exposición](docs/GUIA_EXPOSICION.md) · [Mapa técnico, tablas y flujos](docs/MAPA_TECNICO.md)
 
 ## Tecnologías
 
 | Capa | Tecnología |
 |---|---|
-| Backend | Laravel 11 (PHP 8.2 – 8.4) |
+| Backend | Laravel 12 (PHP 8.2 o superior) |
 | Frontend | Vue 3 + Inertia.js |
 | Estilos | Tailwind CSS 3 |
 | Build | Vite 5 |
@@ -18,7 +20,7 @@ Aplicación web para la administración de semilleros de investigación: gestió
 
 ## Requisitos
 
-- PHP >= 8.2 y <= 8.4, con las extensiones `pdo_mysql`, `mbstring`, `openssl`, `tokenizer`, `xml`, `curl`, `gd`, `zip`, `bcmath` y `fileinfo`
+- PHP 8.2 o superior de la serie 8, con las extensiones `pdo_mysql`, `mbstring`, `openssl`, `tokenizer`, `xml`, `curl`, `gd`, `zip`, `bcmath` y `fileinfo`
 - Composer 2
 - Node.js >= 18 y npm
 - Un servidor MySQL o MariaDB
@@ -99,7 +101,7 @@ Crea un usuario por cada rol:
 
 | Rol | Correo | Contraseña |
 |---|---|---|
-| Administrador | `admin.rol@umariana.edu.co` | `password` |
+| Administrador | `admin@umariana.edu.co` | Ver [Usuarios de prueba](demo_exposicion/Usuarios_de_prueba.md) |
 | Coordinador | `coordinador.rol@umariana.edu.co` | `password` |
 | Docente/Tutor | `tutor.rol@umariana.edu.co` | `password` |
 | Estudiante | `estudiante.rol@umariana.edu.co` | `password` |
@@ -109,7 +111,9 @@ y además `admin@semilleros.edu` (contraseña `admin123`). Estas contraseñas so
 
 ## Ejecución
 
-La aplicación necesita dos procesos en paralelo.
+**Windows con XAMPP.** `iniciar_sistema_windows.bat` inicia MariaDB si hace falta, el programador de tareas y el servidor de Laravel. La interfaz se carga desde los archivos ya compilados.
+
+Durante el desarrollo con recarga de Vue se puede ejecutar Vite junto al servidor de Laravel.
 
 **macOS (doble clic):** `iniciar_sistema.command` (también `abrir_en_celular.command` para verlo desde el celular y `recompilar_interfaz.command` tras cambiar archivos `.vue`).
 
@@ -131,6 +135,8 @@ npm run dev          # frontend -> http://localhost:5173
 
 La aplicación queda disponible en **http://127.0.0.1:8000**.
 
+`php artisan schedule:work` ejecuta las tareas periódicas en local. Las propuestas vencidas y la cola se revisan cada minuto. La emisión automática de certificados se revisa cada cinco minutos.
+
 Para un despliegue en producción se compilan los assets en lugar de usar el servidor de Vite:
 
 ```bash
@@ -147,8 +153,9 @@ app/
   Jobs/                Envío de correos en cola
   Mail/                Plantillas de correo
   Models/              Modelos Eloquent
-  Observers/           Registro automático de auditoría
+  Observers/           Avisos asociados con cambios en los modelos
   Policies/            Reglas de autorización
+  Services/            Emisión automática, vencimiento de propuestas, alertas y pagos
   Support/             Utilidades compartidas (catálogos de eventos, textos y recursos de los PDF)
 database/
   migrations/          Migraciones del esquema
@@ -161,6 +168,7 @@ resources/
 routes/
   web.php              Rutas de la aplicación
   auth.php             Rutas de autenticación
+  console.php          Comandos y tareas periódicas
 docs/                  Documentación técnica, anexos de la tesis y manual de usuario
 scripts/               Respaldos (backup-semilleros.sh) y preparación de la base de pruebas
 tests/                 Pruebas unitarias, de funcionalidad y de usabilidad
@@ -169,14 +177,14 @@ tests/                 Pruebas unitarias, de funcionalidad y de usabilidad
 ## Módulos
 
 1. **Usuarios y roles** — autenticación y control de acceso por roles (Administrador, Coordinador, Docente/Tutor, Estudiante, Jurado) con Spatie Laravel Permission.
-2. **Semilleros** — creación, asignación de tutor y gestión de solicitudes de ingreso.
-3. **Proyectos** — registro de proyectos con versionamiento de documentos y flujo de estados (Inscrito, En revisión, Aprobado, Rechazado).
-4. **Eventos e inscripciones** — convocatorias y presentación de propuestas. Cada propuesta declara su **modalidad** y su **área de participación**; el coordinador la aprueba (asignando aula, horario y jurado) o la rechaza con un motivo, y el estudiante puede corregirla y reenviarla.
-5. **Evaluaciones** — rúbricas con criterios ponderados, que pueden ligarse a un evento y a una modalidad. Los jurados califican con ellas tanto proyectos de semillero como propuestas de evento. La nota va de **0 a 100**. Cada jurado solo ve sus propias evaluaciones.
-6. **Certificados** — emisión de certificados; el sistema genera el PDF con el formato institucional (o entrega uno adjunto) y permite revocarlos.
+2. **Semilleros** — coordinación asigna al tutor y a los integrantes. El estudiante trabaja en **Mi Semillero** y el tutor revisa desde **Mis Semilleros**.
+3. **Proyectos** — trabajo individual o en equipo con historial de entregas. Al postularse a un evento, el sistema adjunta la versión más reciente del proyecto.
+4. **Eventos e inscripciones** — convocatorias por facultad, modalidades y tarifas. Coordinación admite o rechaza propuestas por programa. Las pendientes vencen al comenzar el evento.
+5. **Evaluaciones** — rúbricas con criterios ponderados y notas sobre 100. Durante el evento califican los evaluadores asignados. Cuando hay dos evaluadores, el resultado final es el promedio.
+6. **Certificados** — emisión automática para las propuestas admitidas y evaluadas al terminar el evento. El PDF institucional incluye un QR de verificación.
 7. **Notificaciones** — avisos en la aplicación y envío de correo mediante colas (Jobs).
-8. **Auditoría** — registro automático de acciones sobre las entidades del sistema.
-9. **Reportes** — vista previa y exportación a Excel y PDF de semilleros, proyectos, eventos, inscripciones, evaluaciones y participantes.
+8. **Reportes** — vista previa y exportación a Excel y PDF de semilleros, proyectos, eventos, inscripciones, evaluaciones y participantes.
+9. **Pagos** — creación y confirmación de órdenes de las modalidades pagas, con integración de Wompi y pasarela de pruebas.
 
 ## Modelo de datos
 
@@ -186,13 +194,13 @@ Tablas principales:
 |---|---|
 | `users` | Usuarios del sistema |
 | `semilleros`, `semillero_user` | Semilleros y sus miembros |
-| `proyectos`, `versiones_proyecto` | Proyectos y su historial de versiones |
-| `eventos`, `inscripciones_evento`, `evento_participantes` | Eventos, proyectos inscritos y propuestas presentadas |
+| `proyectos`, `proyecto_coautor`, `versiones_proyecto` | Proyectos, integrantes e historial de entregas |
+| `eventos`, `evento_participantes`, `inscripciones_evento` | Eventos, propuestas actuales e inscripciones históricas |
 | `rubricas`, `criterio_rubricas` | Plantillas de evaluación y sus criterios |
 | `evaluaciones`, `detalle_evaluaciones` | Evaluaciones (de un proyecto o de una propuesta de evento) y su detalle por criterio |
-| `certificados`, `certificates` | Certificados emitidos |
+| `certificates` | Certificados emitidos y estado de vigencia |
+| `pagos` | Órdenes y confirmaciones de pago por modalidad |
 | `notificaciones` | Notificaciones a usuarios |
-| `auditorias` | Registro de auditoría |
 | `roles`, `permissions`, `model_has_roles` | Roles y permisos |
 
 ## Comandos artisan propios
@@ -270,7 +278,8 @@ Asegúrese de que `npm run dev` esté en ejecución, o compile los assets con `n
 
 - [docs/evidencia/](docs/evidencia/README.md) — Evidencia de funcionamiento del prototipo (video del recorrido completo y certificado generado)
 - [docs/INSTALACION.md](docs/INSTALACION.md) — Tutorial de instalación en un computador personal y en un servidor ([versión PDF](docs/Tutorial_de_Instalacion_Sistema_Semilleros.pdf))
-- [docs/GUIA_EXPOSICION.md](docs/GUIA_EXPOSICION.md) — Mapa del proyecto (dónde está cada cosa), guion de demostración y preguntas probables
+- [docs/GUIA_EXPOSICION.md](docs/GUIA_EXPOSICION.md) — Guion, recorrido de demostración y preguntas probables
+- [docs/MAPA_TECNICO.md](docs/MAPA_TECNICO.md) — Arquitectura vigente, mapa del código, esquema de datos y certificado automático
 - [docs/manual/Manual_de_Usuario_Sistema_Semilleros.pdf](docs/manual/Manual_de_Usuario_Sistema_Semilleros.pdf) — Manual de usuario
 - [docs/ANEXO_ARQUITECTURA_TESIS.md](docs/ANEXO_ARQUITECTURA_TESIS.md) — Anexo de arquitectura
 - [docs/DIAGRAMAS_ARQUITECTURA_TESIS.md](docs/DIAGRAMAS_ARQUITECTURA_TESIS.md) — Diagramas del sistema

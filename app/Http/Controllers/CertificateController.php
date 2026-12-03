@@ -2,9 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\CertificadoEmitidoMail;
 use App\Models\Certificate;
+use Illuminate\Support\Facades\Mail;
 use App\Models\User;
 use App\Models\Evento;
+use App\Services\EmisionCertificadosEventos;
+use App\Support\PdfCertificado;
 use App\Support\RecursosPdf;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -30,9 +34,14 @@ class CertificateController extends Controller
     /**
      * Muestra el listado de registros.
      */
-    public function index(Request $request): Response
+    public function index(Request $request, EmisionCertificadosEventos $emision): Response
     {
         $user = auth()->user();
+
+        // Los certificados de los eventos terminados se emiten solos. El
+        // programador de tareas lo hace cada 5 minutos; esta llamada cubre el
+        // caso en que no esté corriendo, para que nadie se quede sin el suyo.
+        $emision->emitirPendientes();
         $filtros = $request->only(['buscar', 'tipo', 'estado', 'fecha_inicio', 'fecha_fin']);
 
         // «mis-certificados» siempre muestra sólo los propios, también a un
@@ -41,14 +50,14 @@ class CertificateController extends Controller
         $soloPropios = $routeName === 'mis-certificados' || !$this->esGestor();
 
         $query = Certificate::with(['usuario:id,name,email', 'evento:id,titulo', 'emisor:id,name'])
-            ->when($soloPropios, fn ($q) => $q->porUsuario($user->id))
+            ->when($soloPropios, fn ($q) => $q->porUsuario($user->id), fn ($q) => $q->paraGestion($user))
             ->buscar($filtros['buscar'] ?? '')
             ->porTipo($filtros['tipo'] ?? '')
             ->porEstado($filtros['estado'] ?? '')
             ->porFecha($filtros['fecha_inicio'] ?? null, $filtros['fecha_fin'] ?? null);
 
         // Totales del encabezado, sobre el mismo universo que ve el usuario.
-        $base = Certificate::query()->when($soloPropios, fn ($q) => $q->porUsuario($user->id));
+        $base = Certificate::query()->when($soloPropios, fn ($q) => $q->porUsuario($user->id), fn ($q) => $q->paraGestion($user));
         $resumen = [
             'total' => (clone $base)->count(),
             'vigentes' => (clone $base)->where('estado', 'activo')->count(),
@@ -75,7 +84,7 @@ class CertificateController extends Controller
         abort_unless($this->esGestor(), 403, 'No tienes permisos para crear certificados.');
 
         return Inertia::render('Certificados/Create', [
-            'estudiantes' => User::role('Estudiante')->select('id', 'name', 'email')->orderBy('name')->get(),
+            'estudiantes' => $this->estudiantesGestionables()->select('id', 'name', 'email')->orderBy('name')->get(),
             'eventos' => Evento::select('id', 'titulo', 'fecha_inicio')->orderByDesc('fecha_inicio')->get(),
             'tipos' => Certificate::TIPOS,
         ]);
@@ -89,6 +98,7 @@ class CertificateController extends Controller
         abort_unless($this->esGestor(), 403, 'No tienes permisos para crear certificados.');
 
         $validated = $this->validar($request);
+        $this->verificarEstudianteGestionable((int) $validated['user_id']);
 
         $certificado = Certificate::create([
             'codigo' => Certificate::generarCodigo(),
@@ -107,8 +117,13 @@ class CertificateController extends Controller
                 : null,
         ]);
 
+        // El titular recibe el certificado por correo, con el PDF adjunto.
+        if ($certificado->usuario?->email) {
+            Mail::to($certificado->usuario->email)->queue(new CertificadoEmitidoMail($certificado));
+        }
+
         return redirect()->route('certificados.show', $certificado)
-            ->with('success', 'Certificado emitido correctamente.');
+            ->with('success', 'Certificado emitido correctamente. El estudiante lo recibirá por correo.');
     }
 
     /**
@@ -125,7 +140,7 @@ class CertificateController extends Controller
             'certificado' => $certificado,
             'tipos' => Certificate::TIPOS,
             'estados' => Certificate::ESTADOS,
-            'puedeGestionar' => $this->esGestor() || $certificado->emitido_por === auth()->id(),
+            'puedeGestionar' => $this->gestionaEste($certificado) || $certificado->emitido_por === auth()->id(),
             'tieneArchivoPropio' => $this->archivoPropioDisponible($certificado),
         ]);
     }
@@ -141,7 +156,7 @@ class CertificateController extends Controller
 
         return Inertia::render('Certificados/Edit', [
             'certificado' => $certificado,
-            'estudiantes' => User::role('Estudiante')->select('id', 'name', 'email')->orderBy('name')->get(),
+            'estudiantes' => $this->estudiantesGestionables()->select('id', 'name', 'email')->orderBy('name')->get(),
             'eventos' => Evento::select('id', 'titulo', 'fecha_inicio')->orderByDesc('fecha_inicio')->get(),
             'tipos' => Certificate::TIPOS,
             'estados' => Certificate::ESTADOS,
@@ -234,12 +249,8 @@ class CertificateController extends Controller
                 : response()->download($ruta, $nombre);
         }
 
-        $certificado->loadMissing(['usuario:id,name', 'evento:id,titulo', 'emisor']);
-
-        $pdf = Pdf::loadView('certificados.pdf', [
-            'certificado' => $certificado,
-            'logo' => RecursosPdf::logo(),
-        ])->setPaper('A4', 'landscape');
+        // Plantilla institucional con logos y QR de verificación (PdfCertificado).
+        $pdf = PdfCertificado::generar($certificado);
 
         return $enLinea ? $pdf->stream($nombre) : $pdf->download($nombre);
     }
@@ -297,15 +308,43 @@ class CertificateController extends Controller
     {
         $user = auth()->user();
 
-        if (!$this->esGestor() && $certificado->user_id !== $user->id && $certificado->emitido_por !== $user->id) {
+        if (!$this->gestionaEste($certificado) && $certificado->user_id !== $user->id && $certificado->emitido_por !== $user->id) {
             abort(403, 'No tienes permisos para ver este certificado.');
+        }
+    }
+
+    /** ¿Es gestor y el certificado está dentro de lo que gestiona (su programa)? */
+    private function gestionaEste(Certificate $certificado): bool
+    {
+        return $this->esGestor()
+            && Certificate::paraGestion(auth()->user())->whereKey($certificado->getKey())->exists();
+    }
+
+    /** Estudiantes a los que este gestor puede emitir certificados. */
+    private function estudiantesGestionables()
+    {
+        $user = auth()->user();
+
+        return User::role('Estudiante')->verificados()->when(! $user->hasRole('Administrador'), fn ($q) => filled($user->programa)
+            ? $q->where('programa', $user->programa)
+            : $q->where('facultad', $user->facultad ?? '__sin_facultad__'));
+    }
+
+    private function verificarEstudianteGestionable(int $userId): void
+    {
+        if (User::whereKey($userId)->whereNull('email_verified_at')->exists()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['user_id' => 'Esta cuenta todavía está pendiente: el estudiante debe confirmar su correo antes de recibir certificados.']);
+        }
+
+        if (! $this->estudiantesGestionables()->whereKey($userId)->exists()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['user_id' => 'Solo puedes emitir certificados a estudiantes de tu programa.']);
         }
     }
 
     /** Puede modificarlo quien lo emitió o un gestor. */
     private function autorizarGestion(Certificate $certificado): void
     {
-        if (!$this->esGestor() && $certificado->emitido_por !== auth()->id()) {
+        if (!$this->gestionaEste($certificado) && $certificado->emitido_por !== auth()->id()) {
             abort(403, 'No tienes permisos para modificar este certificado.');
         }
     }

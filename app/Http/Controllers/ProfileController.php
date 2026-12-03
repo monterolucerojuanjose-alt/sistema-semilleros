@@ -44,6 +44,8 @@ class ProfileController extends Controller
 
             // Mensaje de confirmación de la acción anterior.
             'status' => session('status'),
+
+            'mostrarDatosAcademicos' => ! $request->user()->hasRole('Administrador'),
         ]);
     }
 

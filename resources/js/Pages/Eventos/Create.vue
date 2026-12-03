@@ -70,27 +70,6 @@
                                 </div>
                             </div>
 
-                            <div>
-                                <label for="precio" class="mb-2 block text-sm font-medium text-gray-700">
-                                    Precio <span class="text-red-500">*</span>
-                                </label>
-                                <div class="relative">
-                                    <span class="absolute left-3 top-2 text-gray-500">$</span>
-                                    <input
-                                        id="precio"
-                                        v-model.number="form.precio"
-                                        type="number"
-                                        min="0"
-                                        step="0.01"
-                                        required
-                                        class="w-full rounded-md border border-gray-300 py-2 pl-8 pr-3 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                        placeholder="0.00"
-                                    />
-                                </div>
-                                <p class="mt-1 text-sm text-gray-500">Ingresa 0 para eventos gratuitos</p>
-                                <div v-if="form.errors.precio" class="mt-1 text-sm text-red-600">{{ form.errors.precio }}</div>
-                            </div>
-
                             <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
                                 <div>
                                     <label for="fecha_inicio" class="mb-2 block text-sm font-medium text-gray-700">
@@ -100,9 +79,11 @@
                                         id="fecha_inicio"
                                         v-model="form.fecha_inicio"
                                         type="datetime-local"
+                                        :min="horaActual"
                                         required
                                         class="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500"
                                     />
+                                    <p class="mt-1 text-xs text-gray-500">Desde la hora actual del sistema ({{ zonaHoraria }}).</p>
                                     <div v-if="form.errors.fecha_inicio" class="mt-1 text-sm text-red-600">{{ form.errors.fecha_inicio }}</div>
                                 </div>
 
@@ -114,6 +95,7 @@
                                         id="fecha_fin"
                                         v-model="form.fecha_fin"
                                         type="datetime-local"
+                                        :min="form.fecha_inicio > horaActual ? form.fecha_inicio : horaActual"
                                         class="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500"
                                     />
                                     <div v-if="form.errors.fecha_fin" class="mt-1 text-sm text-red-600">{{ form.errors.fecha_fin }}</div>
@@ -149,24 +131,53 @@
                                 <p class="mt-1 text-sm text-gray-500">Déjalo vacío si no hay límite de participantes</p>
                                 <div v-if="form.errors.cupo_maximo" class="mt-1 text-sm text-red-600">{{ form.errors.cupo_maximo }}</div>
                             </div>
-
-                            <div>
-                                <label for="estado" class="mb-2 block text-sm font-medium text-gray-700">
-                                    Estado <span class="text-red-500">*</span>
-                                </label>
-                                <select
-                                    id="estado"
-                                    v-model="form.estado"
-                                    required
-                                    class="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                >
-                                    <option value="activo">Activo</option>
-                                    <option value="inactivo">Inactivo</option>
-                                    <option value="finalizado">Finalizado</option>
-                                </select>
-                                <div v-if="form.errors.estado" class="mt-1 text-sm text-red-600">{{ form.errors.estado }}</div>
-                            </div>
                         </div>
+
+                        <SelectorFacultadesEvento
+                            v-model:alcance="form.alcance_facultades"
+                            v-model:permitidas="form.facultades_permitidas"
+                            :facultades="facultades"
+                            :errores="form.errors"
+                        />
+
+                        <ConfiguracionModalidadesEvento
+                            v-model="form.modalidades_participacion"
+                            :modalidades="modalidades"
+                            :errores="form.errors"
+                        />
+
+                        <section aria-labelledby="rubrica-evento" class="mt-6 space-y-5 rounded-xl border border-indigo-100 bg-indigo-50/40 p-4 sm:p-6">
+                            <div>
+                                <h2 id="rubrica-evento" class="text-lg font-semibold text-gray-900">Rúbrica de evaluación</h2>
+                                <p class="mt-1 text-sm text-gray-600">Se publicará en el detalle del evento y se asignará a todos sus evaluadores.</p>
+                                <InputError :message="form.errors.rubrica" class="mt-2" />
+                            </div>
+                            <!-- Reutilizar una rúbrica de un evento anterior -->
+                            <div v-if="rubricasReutilizables.length" class="rounded-lg border border-indigo-200 bg-white p-4">
+                                <label for="reutilizar-rubrica" class="block text-sm font-semibold text-gray-900">Reutilizar una rúbrica anterior</label>
+                                <p class="mt-0.5 text-xs text-gray-600">Copia el nombre, las instrucciones y los criterios. Puedes ajustarlos aquí; la rúbrica original no cambia.</p>
+                                <div class="mt-2 flex flex-col gap-2 sm:flex-row">
+                                    <select id="reutilizar-rubrica" v-model="rubricaElegida" class="min-h-11 w-full rounded-lg border-gray-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                        <option value="">Crear una rúbrica nueva desde cero</option>
+                                        <option v-for="r in rubricasReutilizables" :key="r.id" :value="r.id">
+                                            {{ r.nombre }}{{ r.evento ? ` · ${r.evento}` : '' }} ({{ r.criterios.length }} criterios)
+                                        </option>
+                                    </select>
+                                </div>
+                                <p v-if="rubricaElegida" class="mt-2 text-xs font-medium text-emerald-700">Rúbrica copiada. Revisa los criterios abajo.</p>
+                            </div>
+                            <!-- Nota con la que se aprueba el proyecto en ESTE evento -->
+                            <div class="rounded-lg border border-indigo-200 bg-white p-4">
+                                <label for="nota-aprobatoria" class="block text-sm font-semibold text-gray-900">Nota mínima para aprobar <span class="text-red-500">*</span></label>
+                                <p class="mt-0.5 text-xs text-gray-600">Sobre 100. El proyecto aprueba si su nota final es igual o mayor. Cada evento puede usar una distinta.</p>
+                                <div class="mt-2 flex items-center gap-2">
+                                    <input id="nota-aprobatoria" v-model.number="form.nota_aprobatoria" type="number" min="1" max="100" step="0.01" required class="min-h-11 w-28 rounded-lg border-gray-300 text-sm focus:border-indigo-500 focus:ring-indigo-500" />
+                                    <span class="text-sm text-gray-600">/ 100</span>
+                                </div>
+                                <InputError :message="form.errors.nota_aprobatoria" class="mt-1" />
+                            </div>
+                            <CamposRubricaEvento v-model="form.rubrica" :errores="form.errors" />
+                        </section>
 
                         <div class="mt-8 flex justify-end space-x-3">
                             <Link
@@ -192,23 +203,50 @@
 
 <script setup>
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
+import SelectorFacultadesEvento from '@/Components/SelectorFacultadesEvento.vue';
+import ConfiguracionModalidadesEvento from '@/Components/ConfiguracionModalidadesEvento.vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import InputError from '@/Components/InputError.vue';
+import CamposRubricaEvento from '@/Components/CamposRubricaEvento.vue';
+import { useHoraProgramacion } from '@/utils/fechas';
 
-defineProps({
+const props = defineProps({
     auth: Object,
+    facultades: Array,
+    modalidades: Array,
+    zonaHoraria: { type: String, required: true },
+    rubricasReutilizables: { type: Array, default: () => [] },
 });
+
+const horaActual = useHoraProgramacion(props.zonaHoraria);
 
 const form = useForm({
     titulo: '',
     descripcion: '',
     imagen: null,
-    precio: 0,
+    modalidades_participacion: [],
     fecha_inicio: '',
     fecha_fin: '',
     ubicacion: '',
     cupo_maximo: '',
-    estado: 'activo',
+    alcance_facultades: 'todas',
+    facultades_permitidas: [],
+    nota_aprobatoria: 60,
+    rubrica: {
+        nombre: '',
+        descripcion: '',
+        criterios: [{ criterio: '', peso: 100, puntaje_maximo: 5 }],
+    },
+});
+
+const rubricaElegida = ref('');
+const rubricaVacia = () => ({ nombre: '', descripcion: '', criterios: [{ criterio: '', peso: 100, puntaje_maximo: 5 }] });
+watch(rubricaElegida, (id) => {
+    const origen = props.rubricasReutilizables.find((r) => r.id === id);
+    form.rubrica = origen
+        ? { nombre: origen.nombre, descripcion: origen.descripcion ?? '', criterios: origen.criterios.map((c) => ({ ...c })) }
+        : rubricaVacia();
 });
 
 const imagePreview = ref(null);

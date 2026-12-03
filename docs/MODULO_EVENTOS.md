@@ -1,5 +1,7 @@
 # Módulo de Eventos Académicos
 
+Para las reglas actuales de propuestas, evaluación y certificados, consulta el [mapa técnico vigente](MAPA_TECNICO.md).
+
 ## Descripción General
 
 Se ha implementado un módulo completo de gestión de eventos académicos en el sistema de semilleros de investigación. Este módulo permite a los administradores y coordinadores crear y gestionar eventos, mientras que los estudiantes pueden ver e inscribirse en los eventos disponibles.

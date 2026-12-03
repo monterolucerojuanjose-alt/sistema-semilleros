@@ -22,7 +22,7 @@ class RubricaPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->hasRole(['Administrador', 'Coordinador', 'Docente/Tutor', 'Jurado']);
+        return $user->hasRole(['Administrador', 'Coordinador']);
     }
 
     /**
@@ -38,7 +38,9 @@ class RubricaPolicy
      */
     public function create(User $user): bool
     {
-        return $user->hasRole(['Administrador', 'Coordinador']);
+        // Las rúbricas solo se crean dentro del formulario de un evento
+        // (EventoController::store); aquí no hay creación suelta.
+        return false;
     }
 
     /**

@@ -13,13 +13,15 @@ class RegistrationWithRolesTest extends TestCase
     {
         $response = $this->post('/register', [
             'name' => 'Test User',
-            'email' => 'test@example.com',
+            'email' => 'test.user@umariana.edu.co',
+            'facultad' => 'Ciencias de la Salud',
+            'programa' => 'Enfermería',
             'password' => 'password',
             'password_confirmation' => 'password',
         ]);
 
         $this->assertAuthenticated();
         $this->assertDatabaseHas('roles', ['name' => 'Estudiante']);
-        $response->assertRedirect(route('dashboard', absolute: false));
+        $response->assertRedirect(route('verification.notice', absolute: false));
     }
 }

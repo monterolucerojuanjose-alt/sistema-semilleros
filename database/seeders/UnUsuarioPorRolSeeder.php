@@ -30,11 +30,7 @@ class UnUsuarioPorRolSeeder extends Seeder
         }
 
         $usuarios = [
-            [
-                'name' => 'Demo Administrador',
-                'email' => 'admin.rol@umariana.edu.co',
-                'role' => 'Administrador',
-            ],
+            // El administrador es único (admin@umariana.edu.co, DatosDemostracionSeeder).
             [
                 'name' => 'Demo Coordinador',
                 'email' => 'coordinador.rol@umariana.edu.co',

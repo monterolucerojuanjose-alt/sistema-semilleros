@@ -29,11 +29,8 @@
                                 Esta rúbrica ya calificó {{ rubrica.evaluaciones_count }}
                                 {{ rubrica.evaluaciones_count === 1 ? 'proyecto' : 'proyectos' }}, así que sus criterios no se
                                 pueden modificar: cambiar un peso o un puntaje invalidaría esas notas. Puedes seguir
-                                actualizando el nombre y la descripción, o
-                                <button type="button" @click="duplicar" class="font-semibold underline hover:text-amber-950">
-                                    duplicar la rúbrica
-                                </button>
-                                para ajustar los criterios en una copia nueva.
+                                actualizando el nombre y la descripción, o reutilizarla al crear un evento nuevo para ajustar los
+                                criterios en una copia.
                             </p>
                         </div>
 
@@ -87,12 +84,16 @@
                                         <select
                                             id="evento_id"
                                             v-model="form.evento_id"
+                                            :disabled="rubrica.es_principal && !!rubrica.evento_id"
                                             class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                                         >
                                             <option value="">Genérica (todos los eventos)</option>
                                             <option v-for="evento in eventos" :key="evento.id" :value="evento.id">{{ evento.titulo }}</option>
                                         </select>
-                                        <p class="mt-1 text-xs text-gray-500">
+                                        <p v-if="rubrica.es_principal && rubrica.evento_id" class="mt-1 text-xs text-gray-500">
+                                            Es la rúbrica principal del evento y se aplica a todas sus modalidades.
+                                        </p>
+                                        <p v-else class="mt-1 text-xs text-gray-500">
                                             Si la ligas a un evento, el jurado la verá al calificar las propuestas de ese evento.
                                         </p>
                                     </div>
@@ -104,6 +105,7 @@
                                         <select
                                             id="modalidad"
                                             v-model="form.modalidad"
+                                            :disabled="rubrica.es_principal && !!rubrica.evento_id"
                                             class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                                         >
                                             <option value="">Todas las modalidades</option>
@@ -296,9 +298,6 @@ const form = useForm({
 
 const errors = computed(() => form.errors);
 
-const duplicar = () => {
-    router.post(route('rubricas.duplicar', props.rubrica.id));
-};
 
 // Computed para calcular el total de pesos
 const totalPesos = computed(() => {

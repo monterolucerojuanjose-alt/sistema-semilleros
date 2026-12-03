@@ -2,6 +2,9 @@
 
 namespace App\Models;
 
+use Carbon\CarbonInterface;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -33,14 +36,21 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int    $id
  * @property string $name
  * @property string $email
+ * @property string|null $facultad  Facultad de la Universidad Mariana (App\Support\CatalogoAcademico).
+ * @property string|null $programa  Programa académico dentro de esa facultad.
  * @property string $password     Cifrada, nunca en texto legible.
  * @property string $estado       «activo» o «inactivo».
  * @property string $avatar_path  Ruta de la foto de perfil.
  *
  * @property-read string|null $avatar_url  Dirección pública de la foto.
  */
-class User extends Authenticatable
+class User extends Authenticatable implements MustVerifyEmail
 {
+    // «implements MustVerifyEmail» (corrección de los jurados): obliga a que
+    // cada cuenta confirme su correo antes de usar el sistema. Laravel envía
+    // solo el correo de verificación al registrarse, y el middleware
+    // «verified» de routes/web.php bloquea el acceso mientras no se confirme.
+
     /**
      * Comportamientos que el modelo incorpora:
      *   HasFactory  Permite generar usuarios de prueba.
@@ -50,6 +60,19 @@ class User extends Authenticatable
      */
     use HasFactory, Notifiable, HasRoles;
 
+    public const MINUTOS_PARA_VERIFICAR_CORREO = 90;
+
+    protected static function booted(): void
+    {
+        static::saving(function (User $usuario) {
+            if ($usuario->hasVerifiedEmail()) {
+                $usuario->email_verification_expires_at = null;
+            } elseif (! $usuario->exists || $usuario->isDirty(['email', 'email_verified_at'])) {
+                $usuario->email_verification_expires_at = now()->addMinutes(self::MINUTOS_PARA_VERIFICAR_CORREO);
+            }
+        });
+    }
+
     /**
      * Campos que se pueden rellenar de forma masiva.
      *
@@ -58,6 +81,8 @@ class User extends Authenticatable
     protected $fillable = [
         'name',
         'email',
+        'facultad',
+        'programa',
         'password',
         'role',
         'rol_id',
@@ -87,6 +112,7 @@ class User extends Authenticatable
         'password',
         'remember_token',
         'avatar_path',
+        'email_verification_expires_at',
     ];
 
     /**
@@ -102,8 +128,54 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'email_verification_expires_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    public function vencimientoVerificacionCorreo(): CarbonInterface
+    {
+        return $this->email_verification_expires_at
+            ?? $this->created_at->copy()->addMinutes(self::MINUTOS_PARA_VERIFICAR_CORREO);
+    }
+
+    public function plazoVerificacionVencido(): bool
+    {
+        return $this->vencimientoVerificacionCorreo()->lte(now());
+    }
+
+    /**
+     * Cuentas activas de verdad: ya confirmaron su correo institucional. Una
+     * cuenta «pendiente» (creada por el administrador o recién registrada y
+     * sin confirmar) no puede entrar al sistema, y por eso tampoco se puede
+     * inscribir en un semillero, ser tutor, coautor o jurado, ni recibir
+     * certificados hasta que confirme.
+     */
+    public function scopeVerificados(Builder $query): Builder
+    {
+        return $query->whereNotNull($query->qualifyColumn('email_verified_at'));
+    }
+
+    public function scopeIncorporablesPor(Builder $query, User $gestor): Builder
+    {
+        if ($gestor->hasRole('Administrador')) {
+            return $query;
+        }
+
+        if (blank($gestor->facultad) || blank($gestor->programa)) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->where('users.facultad', $gestor->facultad)
+            ->where('users.programa', $gestor->programa);
+    }
+
+    public function scopeVisiblesEnGestion(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $usuarios) => $usuarios
+            ->whereNotNull('email_verified_at')
+            ->orWhere('email_verification_expires_at', '>', now())
+        );
     }
 
     /**
@@ -180,17 +252,13 @@ class User extends Authenticatable
     }
 
     /**
-     * Certificados emitidos a nombre del usuario.
-     *
-     * Apunta al modelo Certificado (tabla «certificados»), el sistema antiguo.
-     * Los certificados nuevos se crean con el modelo Certificate, que no está
-     * enlazado desde aquí. Ver el aviso en la cabecera de Certificado.
-     *
-     * @return HasMany Relación de uno a muchos con Certificado.
+     * Certificados emitidos a nombre del usuario (tabla «certificates»): los
+     * de la pantalla Certificados y los automáticos de los eventos. El
+     * sistema antiguo (tabla «certificados») se eliminó el 1 dic 2026.
      */
     public function certificados(): HasMany
     {
-        return $this->hasMany(Certificado::class, 'usuario_id');
+        return $this->hasMany(Certificate::class, 'user_id');
     }
 
     /**
@@ -215,16 +283,6 @@ class User extends Authenticatable
     public function notificacionesNoLeidas(): HasMany
     {
         return $this->hasMany(Notificacion::class, 'usuario_id')->noLeidas();
-    }
-
-    /**
-     * Registros de auditoría generados por el usuario.
-     *
-     * @return HasMany Relación de uno a muchos con Auditoria.
-     */
-    public function auditorias(): HasMany
-    {
-        return $this->hasMany(Auditoria::class, 'usuario_id');
     }
 
     /**

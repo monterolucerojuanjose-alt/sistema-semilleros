@@ -36,11 +36,11 @@
                                     </div>
                                     <div>
                                         <label class="block text-sm font-medium text-gray-500">Autor</label>
-                                        <p class="text-sm text-gray-900">{{ evaluacion.proyecto.autor.name }}</p>
+                                        <p class="text-sm text-gray-900">{{ evaluacion.proyecto.autor?.name ?? '—' }}</p>
                                     </div>
                                     <div>
                                         <label class="block text-sm font-medium text-gray-500">Semillero</label>
-                                        <p class="text-sm text-gray-900">{{ evaluacion.proyecto.semillero.nombre }}</p>
+                                        <p class="text-sm text-gray-900">{{ evaluacion.proyecto.semillero?.nombre ?? '—' }}</p>
                                     </div>
                                 </div>
                                 <div class="mt-4">
@@ -142,7 +142,7 @@
                         <!-- Observaciones -->
                         <div v-if="evaluacion.observaciones" class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                             <div class="p-6">
-                                <h3 class="text-lg font-medium text-gray-900 mb-4">Observaciones del Jurado</h3>
+                                <h3 class="text-lg font-medium text-gray-900 mb-4">Observaciones de la evaluación</h3>
                                 <div class="bg-gray-50 rounded-lg p-4">
                                     <p class="text-sm text-gray-700 whitespace-pre-wrap">{{ evaluacion.observaciones }}</p>
                                 </div>
@@ -207,7 +207,7 @@
                         <!-- Información del jurado -->
                         <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                             <div class="p-6">
-                                <h3 class="text-lg font-medium text-gray-900 mb-4">Jurado Evaluador</h3>
+                                <h3 class="text-lg font-medium text-gray-900 mb-4">Evaluador</h3>
 
                                 <div class="flex items-center">
                                     <div class="flex-shrink-0">
@@ -259,12 +259,16 @@
 
 <script setup>
 import AppLayout from '@/Layouts/AppLayout.vue';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
 const props = defineProps({
     evaluacion: Object,
 });
+
+// La plantilla usa page.props.auth; sin esta línea «page» no existía y la
+// pantalla quedaba en blanco.
+const page = usePage();
 
 // Métodos
 const getPuntajeOtorgado = (criterioId) => {

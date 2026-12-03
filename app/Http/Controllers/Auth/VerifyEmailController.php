@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 
 /**
  * ============================================================================
@@ -31,16 +33,26 @@ class VerifyEmailController extends Controller
      */
     public function __invoke(EmailVerificationRequest $request): RedirectResponse
     {
-        // Si el correo ya estaba verificado no se hace nada más. Cubre el caso
-        // de que el usuario pulse dos veces el enlace del correo.
-        if ($request->user()->hasVerifiedEmail()) {
-            return redirect()->intended(route('dashboard', absolute: false).'?verified=1');
-        }
+        $verificado = DB::transaction(function () use ($request) {
+            $usuario = User::query()->lockForUpdate()->findOrFail($request->user()->getKey());
+            abort_unless(hash_equals(sha1($usuario->getEmailForVerification()), (string) $request->route('hash')), 403);
 
-        // markEmailAsVerified devuelve verdadero solo si realmente cambió el
-        // estado, de modo que el evento se dispara una única vez.
-        if ($request->user()->markEmailAsVerified()) {
-            event(new Verified($request->user()));
+            if ($usuario->hasVerifiedEmail()) {
+                return true;
+            }
+            if ($usuario->plazoVerificacionVencido()) {
+                return false;
+            }
+
+            if ($usuario->markEmailAsVerified()) {
+                event(new Verified($usuario));
+            }
+
+            return true;
+        });
+
+        if (! $verificado) {
+            return redirect()->route('verification.notice');
         }
 
         // El parámetro «verified=1» es lo que la pantalla lee para mostrar el

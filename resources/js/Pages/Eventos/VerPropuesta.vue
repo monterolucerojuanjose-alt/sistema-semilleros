@@ -1,15 +1,30 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue';
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { confirmarAccion } from '@/utils/confirmacion';
+import { computed } from 'vue';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Avatar from '@/Components/Avatar.vue';
-import axios from 'axios';
+import FormatoInscripcionVista from '@/Components/FormatoInscripcionVista.vue';
 
 const props = defineProps({
     propuesta: { type: Object, required: true },
+    sector: { type: Object, required: true },
+    evaluadores: { type: Array, default: () => [] },
 });
 
-const evaluadores = ref([]);
+const sectorTexto = computed(() => props.sector.programa || props.sector.facultad);
+
+// Respaldo: el estudiante pagó por otro medio (efectivo, transferencia…).
+const confirmarPagoManual = async () => {
+    if (await confirmarAccion({
+        titulo: 'Confirmar pago',
+        mensaje: `¿Confirmas que ${props.propuesta.usuario?.name ?? 'el estudiante'} ya pagó la inscripción? El pago quedará confirmado a tu nombre.`,
+        accion: 'Confirmar pago',
+    })) {
+        router.post(route('pagos.confirmar', props.propuesta.pago_vigente.id), {}, { preserveScroll: true });
+    }
+};
+const distinguirEvaluador = (evaluador) => evaluador.roles.some((rol) => rol.name === 'Jurado') ? 'Jurado' : 'Docente/Tutor';
 
 const ESTADOS = {
     pendiente: { texto: 'Pendiente de revisión', clase: 'bg-amber-100 text-amber-800' },
@@ -17,22 +32,12 @@ const ESTADOS = {
     rechazado: { texto: 'Rechazada', clase: 'bg-red-100 text-red-800' },
 };
 const estado = computed(() => ESTADOS[props.propuesta.estado] ?? { texto: props.propuesta.estado_texto, clase: 'bg-gray-100 text-gray-700' });
+const esAceptada = computed(() => ['aprobado', 'inscrito', 'asistio', 'no_asistio'].includes(props.propuesta.estado));
+const vistaListado = computed(() => esAceptada.value ? 'aceptadas' : props.propuesta.estado === 'rechazado' ? 'rechazadas' : 'pendientes');
 
 // Distingue un primer envío de una propuesta ya corregida, para que el
 // revisor sepa de un vistazo si esto ya pasó por aquí antes.
 const esCorreccion = computed(() => (props.propuesta.intentos_envio ?? 1) > 1);
-
-const CARRERAS = {
-    'Nutricion': 'Nutrición',
-    'Enfermeria': 'Enfermería',
-    'Ingenieria de Sistemas': 'Ingeniería de Sistemas',
-    'Radiologia': 'Radiología',
-    'Ingenieria Ambiental': 'Ingeniería Ambiental',
-    'Mecatronica': 'Mecatrónica',
-    'Derecho': 'Derecho',
-    'Terapia Ocupacional': 'Terapia Ocupacional',
-};
-const nombreCarrera = (c) => CARRERAS[c] ?? c;
 
 const formatDate = (date) => {
     if (!date) return 'Sin registrar';
@@ -46,36 +51,38 @@ const formAprobar = useForm({
     aula: '',
     horario: '',
     evaluador_id: '',
+    segundo_evaluador_id: '',
 });
 
 const formRechazar = useForm({
     motivo_rechazo: '',
 });
 
-const aprobar = () => {
-    if (confirm('¿Confirmas aprobar esta propuesta? Se le notificará al estudiante y al evaluador asignado.')) {
+const aprobar = async () => {
+    if (await confirmarAccion({
+        titulo: 'Aprobar propuesta',
+        mensaje: 'Se notificará al estudiante y a las personas asignadas para evaluar.',
+        accion: 'Aprobar propuesta',
+    })) {
         formAprobar.post(route('propuestas.aprobar', props.propuesta.id), {
             onSuccess: () => formAprobar.reset(),
         });
     }
 };
 
-const rechazar = () => {
-    if (confirm('¿Confirmas rechazar esta propuesta? El estudiante podrá corregirla y enviarla de nuevo.')) {
+const rechazar = async () => {
+    if (await confirmarAccion({
+        titulo: 'Rechazar propuesta',
+        mensaje: 'El estudiante podrá corregir la propuesta y enviarla de nuevo.',
+        accion: 'Rechazar propuesta',
+        peligrosa: true,
+    })) {
         formRechazar.post(route('propuestas.rechazar', props.propuesta.id), {
             onSuccess: () => formRechazar.reset(),
         });
     }
 };
 
-onMounted(async () => {
-    try {
-        const { data } = await axios.get(route('eventos.evaluadores'));
-        evaluadores.value = data;
-    } catch {
-        evaluadores.value = [];
-    }
-});
 </script>
 
 <template>
@@ -85,13 +92,13 @@ onMounted(async () => {
         <div class="mx-auto max-w-4xl space-y-6">
             <!-- Volver al listado -->
             <Link
-                :href="route('propuestas.pendientes')"
+                :href="route('propuestas.index', { estado: vistaListado })"
                 class="inline-flex items-center gap-1.5 text-sm font-medium text-gray-600 transition-colors hover:text-gray-900"
             >
                 <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
                 </svg>
-                Volver a propuestas pendientes
+                Volver a propuestas
             </Link>
 
             <!-- Encabezado -->
@@ -106,8 +113,8 @@ onMounted(async () => {
                             <p v-if="propuesta.modalidad || propuesta.area_participacion" class="mt-1 text-sm text-indigo-100">
                                 {{ [propuesta.modalidad, propuesta.area_participacion].filter(Boolean).join(' · ') }}
                             </p>
-                            <p v-else-if="propuesta.carrera" class="mt-1 text-sm text-indigo-100">
-                                {{ nombreCarrera(propuesta.carrera) }}
+                            <p v-if="sectorTexto" class="mt-1 text-sm text-indigo-100">
+                                {{ sector.programa ? 'Programa' : 'Facultad' }} · {{ sectorTexto }}
                             </p>
                         </div>
                     </div>
@@ -166,9 +173,36 @@ onMounted(async () => {
                 </p>
             </section>
 
+            <!-- Pago de inscripción: lo confirma la pasarela automáticamente (webhook).
+                 Si el estudiante pagó por otro medio, el coordinador puede confirmarlo. -->
+            <section v-if="propuesta.estado_pago" class="animar-entrada rounded-2xl border p-5 shadow-sm"
+                     :class="propuesta.estado_pago === 'pagado' ? 'border-emerald-200 bg-emerald-50' : (propuesta.estado_pago === 'pendiente' ? 'border-amber-200 bg-amber-50' : 'border-red-200 bg-red-50')">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="text-sm">
+                        <h2 class="font-semibold text-gray-900">Pago de inscripción</h2>
+                        <p class="mt-0.5 text-gray-700">
+                            <template v-if="propuesta.estado_pago === 'pagado'">Pago confirmado — inscripción confirmada.</template>
+                            <template v-else-if="propuesta.estado_pago === 'pendiente'">El estudiante aún no ha pagado.</template>
+                            <template v-else>Pagó cuando el evento ya no tenía cupo: gestionar reembolso.</template>
+                            <template v-if="propuesta.pago_vigente"> Valor ${{ Number(propuesta.pago_vigente.monto).toLocaleString('es-CO') }} · ref. {{ propuesta.pago_vigente.referencia }}<template v-if="propuesta.pago_vigente.metodo_pago"> · {{ propuesta.pago_vigente.metodo_pago }}</template></template>
+                        </p>
+                    </div>
+                    <button
+                        v-if="propuesta.estado_pago === 'pendiente' && propuesta.pago_vigente"
+                        type="button"
+                        class="rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+                        @click="confirmarPagoManual"
+                    >
+                        Confirmar pago recibido por otro medio
+                    </button>
+                </div>
+            </section>
+
             <!-- Propuesta -->
             <section class="animar-entrada rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-                <h2 class="mb-3 font-semibold text-gray-900">Propuesta presentada</h2>
+                <div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+                    <h2 class="font-semibold text-gray-900">Propuesta presentada</h2>
+                </div>
                 <p class="whitespace-pre-line break-words text-sm leading-relaxed text-gray-700">
                     {{ propuesta.descripcion_proyecto }}
                 </p>
@@ -201,6 +235,15 @@ onMounted(async () => {
                 </ul>
             </section>
 
+            <!-- Formato oficial de inscripción que diligenció el equipo -->
+            <FormatoInscripcionVista
+                v-if="propuesta.formato_inscripcion"
+                class="animar-entrada"
+                :formato="propuesta.formato_inscripcion"
+                :url-pdf="route('propuestas.formato', propuesta.id)"
+                mostrar-contacto
+            />
+
             <!-- Panel de decisión -->
             <section v-if="propuesta.estado === 'pendiente'" class="animar-entrada space-y-6">
                 <!-- Aprobar -->
@@ -226,13 +269,14 @@ onMounted(async () => {
                                 <p v-if="formAprobar.errors.aula" class="mt-1 text-xs text-red-600">{{ formAprobar.errors.aula }}</p>
                             </div>
                             <div>
-                                <label class="mb-1.5 block text-xs font-medium text-gray-700">Horario de ponencia</label>
+                                <label for="hora-ponencia" class="mb-1.5 block text-xs font-medium text-gray-700">Hora de ponencia</label>
                                 <input
-                                    v-model="formAprobar.horario" type="text" required maxlength="255"
-                                    placeholder="Ej: Martes 15, 2:00 - 3:00 PM"
-                                    class="w-full rounded-lg border-gray-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                                    id="hora-ponencia" v-model="formAprobar.horario" type="time" step="60" required
+                                    :aria-invalid="!!formAprobar.errors.horario"
+                                    :aria-describedby="formAprobar.errors.horario ? 'error-hora-ponencia' : undefined"
+                                    class="min-h-11 w-full rounded-lg border-gray-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
                                 />
-                                <p v-if="formAprobar.errors.horario" class="mt-1 text-xs text-red-600">{{ formAprobar.errors.horario }}</p>
+                                <p v-if="formAprobar.errors.horario" id="error-hora-ponencia" class="mt-1 text-xs text-red-600">{{ formAprobar.errors.horario }}</p>
                             </div>
                         </div>
 
@@ -246,24 +290,39 @@ onMounted(async () => {
                             <p v-if="formAprobar.errors.programacion" class="mt-1 text-xs text-red-600">{{ formAprobar.errors.programacion }}</p>
                         </div>
 
-                        <div>
-                            <label class="mb-1.5 block text-xs font-medium text-gray-700">Evaluador (jurado o docente)</label>
-                            <select
-                                v-model="formAprobar.evaluador_id" required
-                                class="w-full rounded-lg border-gray-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
-                            >
-                                <option value="">Selecciona un evaluador</option>
-                                <option v-for="ev in evaluadores" :key="ev.id" :value="ev.id">{{ ev.name }} ({{ ev.email }})</option>
-                            </select>
-                            <p v-if="formAprobar.errors.evaluador_id" class="mt-1 text-xs text-red-600">{{ formAprobar.errors.evaluador_id }}</p>
-                        </div>
+                        <fieldset class="space-y-3 rounded-xl border border-gray-200 p-4">
+                            <legend class="px-1 text-sm font-semibold text-gray-900">Evaluadores</legend>
+                            <p v-if="evaluadores.length" class="text-sm text-gray-600">Selecciona uno o dos jurados o tutores de {{ sectorTexto }}.</p>
+                            <p v-else class="text-sm text-amber-900">{{ sectorTexto ? 'No hay jurados o tutores activos en ' + sectorTexto + '.' : 'La propuesta necesita un programa o una facultad antes de asignar evaluadores.' }}</p>
+                            <div v-if="evaluadores.length" class="grid gap-3 sm:grid-cols-2">
+                                <div class="min-w-0">
+                                    <label for="primer-evaluador" class="mb-1.5 block text-sm font-medium text-gray-700">Primer evaluador</label>
+                                    <select id="primer-evaluador" v-model="formAprobar.evaluador_id" required class="min-h-11 w-full rounded-lg border-gray-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                        <option value="">Selecciona un evaluador</option>
+                                        <option v-for="ev in evaluadores" :key="ev.id" :value="ev.id" :disabled="ev.id === formAprobar.segundo_evaluador_id">{{ ev.name }} · {{ distinguirEvaluador(ev) }}</option>
+                                    </select>
+                                    <p v-if="formAprobar.errors.evaluador_id" class="mt-1 text-xs text-red-600">{{ formAprobar.errors.evaluador_id }}</p>
+                                </div>
+                                <div v-if="evaluadores.length > 1" class="min-w-0">
+                                    <label for="segundo-evaluador" class="mb-1.5 block text-sm font-medium text-gray-700">Segundo evaluador (opcional)</label>
+                                    <select id="segundo-evaluador" v-model="formAprobar.segundo_evaluador_id" class="min-h-11 w-full rounded-lg border-gray-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                        <option value="">Sin segundo evaluador</option>
+                                        <option v-for="ev in evaluadores" :key="ev.id" :value="ev.id" :disabled="ev.id === formAprobar.evaluador_id">{{ ev.name }} · {{ distinguirEvaluador(ev) }}</option>
+                                    </select>
+                                    <p v-if="formAprobar.errors.segundo_evaluador_id" class="mt-1 text-xs text-red-600">{{ formAprobar.errors.segundo_evaluador_id }}</p>
+                                </div>
+                            </div>
+                        </fieldset>
+                        <p v-if="!propuesta.evento?.fecha_fin" class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+                            Registra la fecha de cierre del evento para habilitar la calificación dentro del horario previsto.
+                        </p>
 
                         <button
                             type="submit"
-                            :disabled="formAprobar.processing"
+                            :disabled="formAprobar.processing || !evaluadores.length"
                             class="w-full rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 disabled:opacity-50"
                         >
-                            {{ formAprobar.processing ? 'Procesando…' : 'Aprobar y asignar evaluador' }}
+                            {{ formAprobar.processing ? 'Procesando…' : 'Aprobar y asignar evaluación' }}
                         </button>
                     </form>
                 </div>
@@ -320,14 +379,16 @@ onMounted(async () => {
                 </div>
 
                 <div v-if="propuesta.estado === 'rechazado' && propuesta.motivo_rechazo" class="mt-4 rounded-lg bg-red-50 p-4">
-                    <p class="text-xs font-medium uppercase tracking-wide text-red-700">Motivo del rechazo</p>
+                    <p class="text-xs font-medium uppercase tracking-wide text-red-700">
+                        {{ propuesta.rechazo_por_plazo ? 'Rechazo automático por límite de tiempo' : 'Motivo del rechazo' }}
+                    </p>
                     <p class="mt-1 whitespace-pre-line break-words text-sm text-red-800">{{ propuesta.motivo_rechazo }}</p>
-                    <p class="mt-2 text-xs text-red-600">
+                    <p v-if="!propuesta.rechazo_por_plazo" class="mt-2 text-xs text-red-600">
                         El estudiante puede corregir su propuesta y enviarla de nuevo desde el evento.
                     </p>
                 </div>
 
-                <div v-if="propuesta.estado === 'aprobado'" class="mt-4 grid grid-cols-1 gap-4 rounded-lg bg-emerald-50 p-4 sm:grid-cols-3">
+                <div v-if="esAceptada" class="mt-4 grid grid-cols-1 gap-4 rounded-lg bg-emerald-50 p-4 sm:grid-cols-3">
                     <div>
                         <p class="text-xs font-medium uppercase tracking-wide text-emerald-700">Aula</p>
                         <p class="mt-0.5 text-sm font-semibold text-emerald-900">{{ propuesta.aula }}</p>
@@ -335,6 +396,10 @@ onMounted(async () => {
                     <div class="sm:col-span-2">
                         <p class="text-xs font-medium uppercase tracking-wide text-emerald-700">Horario</p>
                         <p class="mt-0.5 text-sm font-semibold text-emerald-900">{{ propuesta.horario }}</p>
+                    </div>
+                    <div v-if="propuesta.evaluador || propuesta.segundo_evaluador" class="sm:col-span-3">
+                        <p class="text-xs font-medium uppercase tracking-wide text-emerald-700">Evaluadores asignados</p>
+                        <p class="mt-0.5 text-sm font-semibold text-emerald-900">{{ [propuesta.evaluador?.name, propuesta.segundo_evaluador?.name].filter(Boolean).join(' · ') }}</p>
                     </div>
                 </div>
             </section>

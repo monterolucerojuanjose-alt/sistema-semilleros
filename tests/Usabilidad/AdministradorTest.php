@@ -61,11 +61,14 @@ class AdministradorTest extends UsabilidadTestCase
             'password_confirmation' => 'Clave.Prueba123',
             'role' => 'Estudiante',
             'estado' => 'activo',
+            'facultad' => 'Ingeniería',
+            'programa' => 'Ingeniería de Sistemas',
         ])->assertSessionHasNoErrors();
 
         $creado = User::where('email', 'prueba.usabilidad@umariana.edu.co')->first();
         $this->assertNotNull($creado, 'HU-02: el usuario no quedó creado.');
         $this->assertTrue($creado->hasRole('Estudiante'), 'HU-02: el usuario se creó sin su rol.');
+        $this->assertFalse($creado->hasVerifiedEmail(), 'HU-02: el usuario debe confirmar su correo.');
 
         // Consultar la ficha de edición.
         $this->actingAs($admin)->get("/users/{$creado->id}/edit")->assertStatus(200);
@@ -76,6 +79,8 @@ class AdministradorTest extends UsabilidadTestCase
             'email' => 'prueba.usabilidad@umariana.edu.co',
             'role' => 'Estudiante',
             'estado' => 'activo',
+            'facultad' => 'Ingeniería',
+            'programa' => 'Ingeniería de Sistemas',
         ])->assertSessionHasNoErrors();
 
         $this->assertSame('Usuario Prueba Editado', $creado->fresh()->name, 'HU-02: la edición no se guardó.');
@@ -94,6 +99,8 @@ class AdministradorTest extends UsabilidadTestCase
             'name' => 'Prueba Roles',
             'email' => 'prueba.roles@umariana.edu.co',
             'password' => Hash::make('Clave.Prueba123'),
+            'facultad' => 'Ingeniería',
+            'programa' => 'Ingeniería de Sistemas',
         ]);
 
         $this->assertTrue(Role::where('name', 'Jurado')->exists(), 'HU-03: no existe el rol Jurado.');
@@ -118,6 +125,8 @@ class AdministradorTest extends UsabilidadTestCase
             'email' => $usuario->email,
             'role' => 'Coordinador',
             'estado' => 'activo',
+            'facultad' => $usuario->facultad,
+            'programa' => $usuario->programa,
         ])->assertSessionHasNoErrors();
 
         $this->assertTrue($usuario->fresh()->hasRole('Coordinador'), 'HU-03: no se pudo cambiar el rol desde la edición.');
@@ -151,20 +160,10 @@ class AdministradorTest extends UsabilidadTestCase
         }
     }
 
-    /** HU-07. Revisar la auditoría del sistema para seguir las acciones de los usuarios. */
-    public function test_hu07_revisar_auditoria(): void
+    /** HU-07 (retirada). El módulo de auditoría se eliminó del sistema. */
+    public function test_hu07_la_auditoria_ya_no_existe(): void
     {
-        $admin = $this->admin();
-
-        $props = $this->abrirPagina($admin, '/auditoria', 'HU-07');
-        $this->assertArrayHasKey('auditorias', $props, 'HU-07: la auditoría no entrega registros.');
-
-        // Filtrar por acción, que es el uso habitual de la pantalla.
-        $this->actingAs($admin)->get('/auditoria?accion=login')->assertStatus(200);
-
-        // Las exportaciones deben descargar y no lanzar error.
-        $this->actingAs($admin)->get('/auditoria/exportar-pdf')->assertStatus(200);
-        $this->actingAs($admin)->get('/auditoria/exportar-excel')->assertStatus(200);
+        $this->actingAs($this->admin())->get('/auditoria')->assertNotFound();
     }
 
     /** Un usuario sin rol de administrador no debe alcanzar las pantallas administrativas. */
@@ -172,7 +171,7 @@ class AdministradorTest extends UsabilidadTestCase
     {
         $estudiante = $this->usuarioConRol('Estudiante');
 
-        foreach (['/users', '/auditoria'] as $url) {
+        foreach (['/users', '/reportes'] as $url) {
             $respuesta = $this->actingAs($estudiante)->get($url);
 
             $this->assertContains(

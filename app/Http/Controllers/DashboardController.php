@@ -8,7 +8,10 @@ use App\Models\Proyecto;
 use App\Models\InscripcionEvento;
 use App\Models\Evaluacion;
 use App\Models\Certificate;
+use App\Models\EventoParticipante;
 use App\Models\Rubrica;
+use App\Policies\SemilleroPolicy;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -20,17 +23,20 @@ class DashboardController extends Controller
     {
         $user = auth()->user();
         $user->load('roles');
+        $rol = $user->roles->first()?->name ?? 'Estudiante';
 
         return Inertia::render('Dashboard', [
             'auth' => [
                 'user' => $user,
             ],
-            'stats' => $this->getDashboardStats($user),
+            'puedeCrearSemillero' => $user->can('create', Semillero::class),
+            'stats' => $this->getDashboardStats($user, $rol),
             // Trabajo pendiente del jurado, para que entre y sepa qué le falta.
-            'pendientesJurado' => $user->hasRole('Jurado')
-                ? \App\Models\EventoParticipante::where('evaluador_id', $user->id)
-                    ->where('estado_evaluacion', '!=', 'evaluado')
-                    ->with(['evento:id,titulo', 'usuario:id,name'])
+            'pendientesJurado' => $rol === 'Jurado'
+                ? EventoParticipante::porEvaluador($user->id)
+                    ->where('estado', 'aprobado')
+                    ->whereNot(fn ($q) => $q->evaluadasPor($user->id))
+                    ->with(['evento:id,titulo,estado,fecha_inicio,fecha_fin', 'usuario:id,name'])
                     ->orderBy('created_at')
                     ->limit(5)
                     ->get()
@@ -41,11 +47,12 @@ class DashboardController extends Controller
                         'evento' => $p->evento?->titulo,
                         'aula' => $p->aula,
                         'horario' => $p->horario,
+                        'ventana' => $p->evento?->ventanaEvaluacion(),
                     ])
                 : null,
             // Contenido real para que ningún rol entre a una pantalla vacía.
-            'proximosEventos' => $this->proximosEventos(),
-            'actividadReciente' => $this->actividadReciente($user),
+            'proximosEventos' => $rol === 'Jurado' ? [] : $this->proximosEventos($user),
+            'actividadReciente' => $this->actividadReciente($user, $rol),
             'ultimasNotificaciones' => $this->ultimasNotificaciones($user),
         ]);
     }
@@ -53,9 +60,10 @@ class DashboardController extends Controller
     /**
      * Eventos académicos que están por comenzar.
      */
-    private function proximosEventos(): array
+    private function proximosEventos(User $user): array
     {
         return \App\Models\Evento::where('estado', 'activo')
+            ->visiblesPara($user)
             ->where('fecha_inicio', '>=', now())
             ->orderBy('fecha_inicio')
             ->limit(4)
@@ -73,40 +81,63 @@ class DashboardController extends Controller
     /**
      * Últimos movimientos que el usuario puede ver según su rol.
      */
-    private function actividadReciente($user): array
+    private function actividadReciente(User $user, string $rol): array
     {
-        // Administradores y coordinadores ven el movimiento de todo el sistema.
-        if ($user->hasRole(['Administrador', 'Coordinador'])) {
-            return \App\Models\Auditoria::with('usuario:id,name')
+        if (in_array($rol, ['Administrador', 'Coordinador'], true)) {
+            return EventoParticipante::paraGestion($user)
+                ->whereIn('estado', ['pendiente', 'rechazado', ...EventoParticipante::ESTADOS_ACEPTADOS])
+                ->with(['usuario:id,name', 'evento:id,titulo'])
                 ->latest()
                 ->limit(6)
                 ->get()
-                ->map(fn ($a) => [
-                    'id' => $a->id,
-                    'texto' => $a->detalle ?: ucfirst((string) $a->accion),
-                    'autor' => $a->usuario?->name ?? 'Sistema',
-                    'fecha' => $a->created_at,
+                ->map(fn ($p) => [
+                    'id' => $p->id,
+                    'texto' => $p->titulo_proyecto ?: 'Propuesta sin título',
+                    'autor' => $p->usuario?->name ?? 'Estudiante',
+                    'contexto' => $p->evento?->titulo,
+                    'fecha' => $p->created_at,
+                    'estado' => $p->estado_texto,
+                    'url' => route('propuestas.ver', $p, false),
                 ])
                 ->all();
         }
 
-        // Los demás roles ven el avance de los proyectos que les competen.
-        $query = Proyecto::with(['autor:id,name', 'semillero:id,nombre'])->latest();
-
-        if ($user->hasRole('Docente/Tutor')) {
-            $query->whereHas('semillero', fn ($q) => $q->where('tutor_id', $user->id));
-        } elseif ($user->hasRole('Estudiante')) {
-            $query->where('autor_id', $user->id);
+        $proyectos = match ($rol) {
+            'Docente/Tutor' => Proyecto::whereIn('semillero_id', $user->semillerosComoTutor()->select('semilleros.id')),
+            'Estudiante' => $this->proyectosDelEstudiante($user),
+            default => null,
+        };
+        if (! $proyectos) {
+            return [];
         }
 
-        return $query->limit(6)->get()->map(fn ($p) => [
-            'id' => $p->id,
-            'texto' => $p->titulo,
-            'autor' => $p->autor?->name,
-            'contexto' => $p->semillero?->nombre,
-            'estado' => $p->estado,
-            'fecha' => $p->created_at,
-        ])->all();
+        return $proyectos->with([
+            'autor:id,name',
+            'semillero:id,nombre',
+            'ultimaVersion' => fn ($version) => $version->select([
+                'versiones_proyecto.id', 'versiones_proyecto.proyecto_id',
+            ]),
+        ])
+            ->latest()
+            ->limit(6)
+            ->get()
+            ->map(fn (Proyecto $proyecto) => [
+                'id' => $proyecto->id,
+                'texto' => $proyecto->titulo,
+                'autor' => $proyecto->autor?->name,
+                'contexto' => $proyecto->semillero?->nombre,
+                'estado' => $proyecto->ultimaVersion ? 'Con entrega' : 'Sin entrega',
+                'fecha' => $proyecto->created_at,
+                'url' => $rol === 'Estudiante'
+                    ? route('mi-semillero', ['semillero' => $proyecto->semillero_id], false)
+                    : route('mis-semilleros.show', $proyecto->semillero_id, false),
+            ])->all();
+    }
+
+    private function proyectosDelEstudiante(User $user): Builder
+    {
+        return Proyecto::delEstudiante($user)
+            ->whereIn('semillero_id', $user->semillerosAprobados()->select('semilleros.id'));
     }
 
     /**
@@ -125,6 +156,7 @@ class DashboardController extends Controller
                 'mensaje' => $n->mensaje,
                 'tipo' => $n->tipo,
                 'fecha' => $n->created_at,
+                'url' => $n->datos_adicionales['url'] ?? null,
             ])
             ->all();
     }
@@ -209,7 +241,7 @@ class DashboardController extends Controller
         }
 
         // Obtener proyectos de eventos evaluados por jurados
-        $ranking = \App\Models\EventoParticipante::with(['usuario', 'evento'])
+        $ranking = \App\Models\EventoParticipante::paraGestion($user)->with(['usuario', 'evento'])
             ->whereNotNull('evaluador_id')
             ->where('estado_evaluacion', 'evaluado')
             ->whereNotNull('nota_final')
@@ -243,6 +275,7 @@ class DashboardController extends Controller
 
         $participacion = User::join('model_has_roles', 'users.id', '=', 'model_has_roles.model_id')
             ->join('roles', 'model_has_roles.role_id', '=', 'roles.id')
+            ->whereIn('roles.name', \App\Support\RolesDisponibles::nombres())
             ->selectRaw('roles.name as rol, COUNT(*) as cantidad')
             ->groupBy('roles.name')
             ->get();
@@ -329,10 +362,8 @@ class DashboardController extends Controller
         return response()->json($meses);
     }
 
-    private function getDashboardStats($user)
+    private function getDashboardStats(User $user, string $role): array
     {
-        $role = $user->roles->first()?->name ?? 'Estudiante';
-
         switch ($role) {
             case 'Administrador':
                 return [
@@ -347,14 +378,18 @@ class DashboardController extends Controller
                 ];
 
             case 'Coordinador':
+                $semilleros = Semillero::where('facultad', $user->facultad ?? '__sin_facultad__')
+                    ->when(SemilleroPolicy::programaDelCoordinador($user), fn ($q, $programa) => $q->where('programa', $programa));
+                $proyectos = Proyecto::whereIn('semillero_id', Semillero::visiblesPara($user)->select('id'));
+
                 return [
                     'totalUsuarios' => User::count(),
-                    'totalProyectos' => Proyecto::count(),
-                    'totalSemilleros' => Semillero::count(),
+                    'totalProyectos' => (clone $proyectos)->count(),
+                    'totalSemilleros' => (clone $semilleros)->count(),
                     'totalCertificados' => Certificate::count(),
-                    'semillerosActivos' => Semillero::where('estado', 'activo')->count(),
-                    'proyectosAprobados' => Proyecto::where('estado', 'Aprobado')->count(),
-                    'totalEvaluaciones' => Evaluacion::count(),
+                    'semillerosActivos' => $semilleros->activos()->count(),
+                    'proyectosAprobados' => $proyectos->where('estado', 'Aprobado')->count(),
+                    'totalEvaluaciones' => EventoParticipante::paraGestion($user)->whereNotNull('evaluador_id')->count(),
                     'totalInscripciones' => InscripcionEvento::count(),
                 ];
 
@@ -362,27 +397,23 @@ class DashboardController extends Controller
                 return [
                     'misSemilleros' => Semillero::where('tutor_id', $user->id)->count(),
                     'semillerosActivos' => Semillero::where('tutor_id', $user->id)->where('estado', 'activo')->count(),
-                    'estudiantesAsignados' => Semillero::where('tutor_id', $user->id)
-                        ->withCount('miembrosAprobados')
-                        ->get()
-                        ->sum('miembros_aprobados_count'),
+                    'evaluacionesPendientes' => EventoParticipante::porEvaluador($user->id)
+                        ->where('estado', 'aprobado')
+                        ->whereNot(fn ($q) => $q->evaluadasPor($user->id))
+                        ->count(),
                     'misProyectos' => Proyecto::whereHas('semillero', function($query) use ($user) {
                         $query->where('tutor_id', $user->id);
                     })->count(),
-                    // Estudiantes que esperan que el tutor apruebe su ingreso.
-                    'solicitudesPendientes' => \Illuminate\Support\Facades\DB::table('semillero_user')
-                        ->join('semilleros', 'semillero_user.semillero_id', '=', 'semilleros.id')
-                        ->where('semilleros.tutor_id', $user->id)
-                        ->where('semillero_user.estado_solicitud', 'pendiente')
-                        ->count(),
                 ];
 
             case 'Estudiante':
                 return [
-                    'misProyectos' => Proyecto::where('autor_id', $user->id)->count(),
+                    'misProyectos' => $this->proyectosDelEstudiante($user)->count(),
                     'inscripcionesActivas' => $user->semillerosAprobados()->count(),
-                    'solicitudesPendientes' => $user->solicitudesPendientes()->count(),
-                    'semillerosDisponibles' => Semillero::where('estado', 'activo')->count(),
+                    'misInscripciones' => InscripcionEvento::porUsuario($user->id)->count()
+                        + EventoParticipante::porUsuario($user->id)
+                            ->whereIn('estado', ['pendiente', 'rechazado', ...EventoParticipante::ESTADOS_ACEPTADOS])
+                            ->count(),
                     'misCertificados' => Certificate::where('user_id', $user->id)->count(),
                 ];
 
@@ -390,18 +421,21 @@ class DashboardController extends Controller
                 // Los proyectos que evalúa un jurado son los que le asignan
                 // desde los eventos; el rol no emite certificados, así que ese
                 // indicador no aplica aquí.
-                $asignados = \App\Models\EventoParticipante::where('evaluador_id', $user->id);
+                $asignados = EventoParticipante::porEvaluador($user->id)->where('estado', 'aprobado');
 
                 $notasPropias = (clone $asignados)
-                    ->where('estado_evaluacion', 'evaluado')
-                    ->whereNotNull('nota_final');
+                    ->evaluadasPor($user->id)
+                    ->with(['evaluaciones' => fn ($q) => $q->where('jurado_id', $user->id)->where('estado', 'Evaluado')])
+                    ->get()
+                    ->map(fn ($p) => $p->evaluaciones->first()?->nota_final ?? $p->nota_final)
+                    ->filter(fn ($nota) => $nota !== null);
 
                 return [
                     'evaluacionesPendientes' => (clone $asignados)
-                        ->where('estado_evaluacion', '!=', 'evaluado')
+                        ->whereNot(fn ($q) => $q->evaluadasPor($user->id))
                         ->count(),
-                    'proyectosEvaluados' => (clone $notasPropias)->count(),
-                    'calificacionPromedio' => round((clone $notasPropias)->avg('nota_final') ?? 0, 2),
+                    'proyectosEvaluados' => $notasPropias->count(),
+                    'calificacionPromedio' => round($notasPropias->avg() ?? 0, 2),
                     'totalAsignados' => (clone $asignados)->count(),
                 ];
 

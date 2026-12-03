@@ -30,7 +30,8 @@ const NOMBRES_PANTALLA = {
     '/dashboard': 'Inicio',
     '/users': 'Gestión de usuarios',
     '/semilleros': 'Semilleros',
-    '/mis-semilleros': 'Mis semilleros',
+    '/mi-semillero': 'Mi Semillero',
+    '/mis-semilleros': 'Mis Semilleros',
     '/proyectos': 'Proyectos',
     '/nuevo-proyecto': 'Nuevo proyecto',
     '/eventos': 'Eventos académicos',
@@ -43,12 +44,10 @@ const NOMBRES_PANTALLA = {
     '/mis-certificados': 'Mis certificados',
     '/mis-inscripciones': 'Mis inscripciones',
     '/historial-inscripciones': 'Historial de inscripciones',
+    '/inscripciones': 'Inscripciones',
     '/mis-notas': 'Mis notas',
-    '/estudiantes': 'Estudiantes',
-    '/solicitudes': 'Solicitudes de ingreso',
     '/reportes': 'Reportes',
     '/notificaciones': 'Notificaciones',
-    '/auditoria': 'Auditoría',
     '/profile': 'Mi perfil',
 };
 
@@ -56,6 +55,8 @@ const tituloPantalla = computed(() => {
     const ruta = page.props.ziggy?.location
         ? new URL(page.props.ziggy.location, 'http://localhost').pathname
         : window.location.pathname;
+
+    if (/^\/proyectos\/\d+\/evaluar$/.test(ruta)) return 'Evaluar proyecto';
 
     // Se busca el prefijo más largo para que /semilleros/3/edit siga diciendo
     // «Semilleros» en lugar de caer en el nombre por defecto.
@@ -106,6 +107,16 @@ const marcarTodas = async () => {
         router.reload({ only: ['notificacionesNoLeidas', 'notificaciones', 'estadisticas'] });
     } catch {
         // Sin acción: el contador se recalcula en la siguiente navegación.
+    }
+};
+
+/** Abre la pantalla de la alerta (si tiene) y la marca como leída. */
+const abrirNotificacion = async (notificacion) => {
+    const url = notificacion.datos_adicionales?.url;
+    await marcarLeida(notificacion.id);
+    if (url) {
+        cerrarTodo();
+        router.visit(url);
     }
 };
 
@@ -241,14 +252,15 @@ onUnmounted(() => {
                                         <path stroke-linecap="round" stroke-linejoin="round" :d="iconoTipo(notificacion.tipo)" />
                                     </svg>
                                 </span>
-                                <div class="min-w-0 flex-1">
+                                <button type="button" class="min-w-0 flex-1 text-left" @click="abrirNotificacion(notificacion)">
                                     <p class="text-sm font-medium text-gray-900">{{ notificacion.titulo }}</p>
                                     <p class="mt-0.5 line-clamp-2 text-xs text-gray-600">{{ notificacion.mensaje }}</p>
                                     <p class="mt-1 text-[11px] text-gray-400">
                                         {{ tiempoRelativo(notificacion.created_at) }}
                                         <template v-if="notificacion.remitente"> · {{ notificacion.remitente.name }}</template>
+                                        <span v-if="notificacion.datos_adicionales?.url" class="font-medium text-indigo-600"> · Abrir →</span>
                                     </p>
-                                </div>
+                                </button>
                                 <button
                                     @click="marcarLeida(notificacion.id)"
                                     title="Marcar como leída"

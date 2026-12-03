@@ -24,7 +24,7 @@ class SemilleroSeeder extends Seeder
             // Crear un tutor de prueba si no existe
             $tutor = User::create([
                 'name' => 'Dr. Juan Pérez',
-                'email' => 'tutor@universidad.edu',
+                'email' => 'tutor@umariana.edu.co',
                 'password' => bcrypt('password123'),
                 'estado' => 'activo',
             ]);

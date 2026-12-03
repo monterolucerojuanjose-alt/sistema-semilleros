@@ -7,8 +7,8 @@ use App\Models\EventoParticipante;
 use App\Models\Proyecto;
 use App\Models\Semillero;
 use App\Models\User;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Tests\Support\ProyectoParaPostulacion;
 
 /**
  * Rol Estudiante — módulos: Autenticación, Gestión de semilleros, Proyectos,
@@ -30,6 +30,8 @@ class EstudianteTest extends UsabilidadTestCase
         $this->post('/register', [
             'name' => 'Estudiante Nuevo Prueba',
             'email' => 'estudiante.nuevo@umariana.edu.co',
+            'facultad' => 'Ingeniería',
+            'programa' => 'Ingeniería de Sistemas',
             'password' => 'Clave.Prueba123',
             'password_confirmation' => 'Clave.Prueba123',
         ])->assertSessionHasNoErrors();
@@ -47,6 +49,8 @@ class EstudianteTest extends UsabilidadTestCase
         $this->post('/register', [
             'name' => 'Otro',
             'email' => 'estudiante.nuevo@umariana.edu.co',
+            'facultad' => 'Ingeniería',
+            'programa' => 'Ingeniería de Sistemas',
             'password' => 'Clave.Prueba123',
             'password_confirmation' => 'Clave.Prueba123',
         ])->assertSessionHasErrors('email');
@@ -56,6 +60,11 @@ class EstudianteTest extends UsabilidadTestCase
             User::where('email', 'estudiante.nuevo@umariana.edu.co')->count(),
             'HU-25: se creó una segunda cuenta con el mismo correo.'
         );
+
+        // Corrección de los jurados: la cuenta debe verificar su correo antes
+        // de usar el sistema. Aquí se simula el clic en el enlace del correo
+        // (el flujo completo del enlace lo prueba EmailVerificationTest).
+        $nuevo->markEmailAsVerified();
 
         // Vuelve a entrar con sus credenciales.
 
@@ -68,75 +77,35 @@ class EstudianteTest extends UsabilidadTestCase
         $this->abrirPagina($nuevo, '/dashboard', 'HU-25');
     }
 
-    /** HU-27. Solicitar ingreso a un semillero. */
-    public function test_hu27_solicitar_ingreso_a_un_semillero(): void
+    /** HU-27. Consultar el semillero asignado por coordinación. */
+    public function test_hu27_consultar_semillero_asignado(): void
     {
-        $estudiante = $this->estudiante();
+        // Un estudiante solo pertenece a un semillero: se usa uno sin semillero.
+        $estudiante = $this->estudianteSinSemillero();
         $tutor = $this->usuarioConRol('Docente/Tutor');
+        $admin = $this->usuarioConRol('Administrador');
 
-        // Debe poder consultar el catálogo de semilleros.
-        $props = $this->abrirPagina($estudiante, '/semilleros', 'HU-27');
-        $this->assertArrayHasKey('semilleros', $props, 'HU-27: el catálogo no entrega semilleros.');
-
-        $datosBase = [
+        $semillero = Semillero::create([
+            'nombre' => 'Semillero asignado (prueba)',
             'descripcion' => 'Semillero para la prueba de usabilidad.',
             'linea_tematica' => 'Pruebas',
             'tutor_id' => $tutor->id,
-        ];
-
-        // Semillero abierto: la solicitud entra y queda pendiente de aprobación.
-        $abierto = Semillero::create($datosBase + ['nombre' => 'Abierto (prueba)', 'estado' => 'activo']);
-
-        $this->actingAs($estudiante)
-            ->post("/semilleros/{$abierto->id}/solicitud")
-            ->assertSessionHasNoErrors();
-
-        $this->assertTrue(
-            $abierto->usuarios()->wherePivot('user_id', $estudiante->id)
-                ->wherePivot('estado_solicitud', 'pendiente')->exists(),
-            'HU-27: la solicitud no quedó registrada.'
-        );
-
-        // No debe poder solicitar dos veces el mismo semillero.
-        $this->actingAs($estudiante)->post("/semilleros/{$abierto->id}/solicitud");
-        $this->assertSame(
-            1,
-            $abierto->usuarios()->wherePivot('user_id', $estudiante->id)->count(),
-            'HU-27: se registró una solicitud duplicada.'
-        );
-
-        // Semillero inactivo: no debe admitir solicitudes.
-        $inactivo = Semillero::create($datosBase + ['nombre' => 'Inactivo (prueba)', 'estado' => 'inactivo']);
-        $this->actingAs($estudiante)->post("/semilleros/{$inactivo->id}/solicitud");
-        $this->assertFalse(
-            $inactivo->usuarios()->wherePivot('user_id', $estudiante->id)->exists(),
-            'HU-27: se admitió una solicitud a un semillero inactivo.'
-        );
-
-        // Semillero con clave: se rechaza la clave equivocada y se acepta la correcta.
-        $conClave = Semillero::create($datosBase + [
-            'nombre' => 'Con clave (prueba)',
+            'facultad' => $estudiante->facultad,
             'estado' => 'activo',
-            'clave_acceso' => bcrypt('clave1234'),
         ]);
 
-        $this->actingAs($estudiante)
-            ->post("/semilleros/{$conClave->id}/solicitud", ['clave_acceso' => 'equivocada'])
-            ->assertSessionHasErrors('clave_acceso');
+        $this->actingAs($estudiante)->get("/semilleros/{$semillero->id}")->assertForbidden();
+        $this->post("/semilleros/{$semillero->id}/solicitud")->assertNotFound();
 
-        $this->assertFalse(
-            $conClave->usuarios()->wherePivot('user_id', $estudiante->id)->exists(),
-            'HU-27: se admitió el ingreso con una clave incorrecta.'
-        );
+        $this->actingAs($admin)->post("/semilleros/{$semillero->id}/miembros", [
+            'user_id' => $estudiante->id,
+        ])->assertSessionHas('success');
 
-        $this->actingAs($estudiante)
-            ->post("/semilleros/{$conClave->id}/solicitud", ['clave_acceso' => 'clave1234'])
-            ->assertSessionHasNoErrors();
-
-        $this->assertTrue(
-            $conClave->usuarios()->wherePivot('user_id', $estudiante->id)->exists(),
-            'HU-27: la clave correcta no permitió solicitar el ingreso.'
-        );
+        // El estudiante consulta su semillero en «Mi Semillero».
+        $this->actingAs($estudiante)->get('/semilleros')->assertRedirect('/mi-semillero');
+        $props = $this->abrirPagina($estudiante, '/mi-semillero', 'HU-27');
+        $this->assertContains($semillero->id, collect($props['semilleros'])->pluck('id'));
+        $this->get("/semilleros/{$semillero->id}")->assertRedirect(route('mi-semillero', ['semillero' => $semillero->id]));
     }
 
     /** HU-29. Crear un proyecto para postular una propuesta de investigación. */
@@ -172,7 +141,8 @@ class EstudianteTest extends UsabilidadTestCase
             'fecha' => now(),
         ]);
 
-        $this->abrirPagina($estudiante, '/nuevo-proyecto', 'HU-29');
+        // El proyecto se crea desde «Mi Semillero».
+        $this->abrirPagina($estudiante, "/mi-semillero?semillero={$semillero->id}", 'HU-29');
 
         // Un resumen demasiado corto debe rechazarse con un mensaje en español.
         $corto = $this->actingAs($estudiante)->post('/proyectos', [
@@ -203,13 +173,14 @@ class EstudianteTest extends UsabilidadTestCase
         $this->assertSame($estudiante->id, $proyecto->autor_id, 'HU-29: el proyecto no quedó a nombre del estudiante.');
 
         // Y puede consultarlo.
-        $this->abrirPagina($estudiante, '/proyectos', 'HU-29');
-        $this->abrirPagina($estudiante, "/proyectos/{$proyecto->id}", 'HU-29');
+        $this->abrirPagina($estudiante, "/mi-semillero?semillero={$semillero->id}", 'HU-29');
+        $this->actingAs($estudiante)->get("/proyectos/{$proyecto->id}")->assertRedirect("/mi-semillero?semillero={$semillero->id}");
     }
 
     /** HU-32. Inscribirse en un evento con una propuesta académica. */
     public function test_hu32_inscribirse_en_un_evento(): void
     {
+        Storage::fake();
         Storage::fake('public');
 
         $estudiante = User::whereHas('roles', fn ($q) => $q->where('name', 'Estudiante'))
@@ -231,10 +202,13 @@ class EstudianteTest extends UsabilidadTestCase
         $this->abrirPagina($estudiante, '/eventos', 'HU-32');
         $this->abrirPagina($estudiante, "/eventos/{$evento->id}", 'HU-32');
 
+        $tutor = $this->usuarioConRol('Docente/Tutor');
+        $proyecto = ProyectoParaPostulacion::crear($estudiante, $tutor);
+        $version = ProyectoParaPostulacion::versionAprobada($proyecto, $tutor);
         $datos = [
             'titulo_proyecto' => 'Propuesta para el evento',
             'descripcion_proyecto' => 'Descripción de la propuesta presentada al evento.',
-            'archivo_proyecto' => UploadedFile::fake()->create('propuesta.pdf', 500, 'application/pdf'),
+            'version_proyecto_id' => $version->id,
             'modalidad' => \App\Support\CatalogosEvento::MODALIDADES[0],
             'area_participacion' => \App\Support\CatalogosEvento::AREAS_PARTICIPACION[0],
             'participantes' => [
@@ -243,7 +217,7 @@ class EstudianteTest extends UsabilidadTestCase
         ];
 
         $this->actingAs($estudiante)
-            ->post("/eventos/{$evento->id}/inscribir", $datos)
+            ->post("/eventos/{$evento->id}/inscribir", $this->conFormato($datos))
             ->assertSessionHasNoErrors();
 
         $inscripcion = EventoParticipante::where('evento_id', $evento->id)
@@ -253,20 +227,24 @@ class EstudianteTest extends UsabilidadTestCase
         $this->assertNotNull($inscripcion, 'HU-32: la inscripción no quedó registrada.');
         $this->assertSame('pendiente', $inscripcion->estado, 'HU-32: la inscripción no quedó pendiente de revisión.');
         $this->assertSame($datos['modalidad'], $inscripcion->modalidad, 'HU-32: no se guardó la modalidad de participación.');
-        $this->assertSame($datos['area_participacion'], $inscripcion->area_participacion, 'HU-32: no se guardó el área de participación.');
+        // El área ya no la elige el estudiante: se toma de la facultad del
+        // semillero del proyecto (CatalogosEvento::areaParaFacultad).
+        $this->assertSame(
+            \App\Support\CatalogosEvento::areaParaFacultad($inscripcion->facultad_proyecto) ?? $datos['area_participacion'],
+            $inscripcion->area_participacion,
+            'HU-32: el área de participación no corresponde a la facultad del semillero.'
+        );
         $this->assertNotNull($inscripcion->archivo_proyecto, 'HU-32: no se guardó el archivo de la propuesta.');
 
-        // Sin archivo la inscripción debe rechazarse.
-        $otroEstudiante = User::whereHas('roles', fn ($q) => $q->where('name', 'Estudiante'))
-            ->where('id', '!=', $estudiante->id)
-            ->firstOrFail();
+        // Sin documento propio la inscripción debe rechazarse.
+        $otroEstudiante = $this->estudianteSinSemillero($estudiante->facultad, $estudiante->programa);
 
-        $sinArchivo = $datos;
-        unset($sinArchivo['archivo_proyecto']);
+        $sinVersion = $datos;
+        unset($sinVersion['version_proyecto_id']);
 
         $this->actingAs($otroEstudiante)
-            ->post("/eventos/{$evento->id}/inscribir", $sinArchivo)
-            ->assertSessionHasErrors('archivo_proyecto');
+            ->post("/eventos/{$evento->id}/inscribir", $sinVersion)
+            ->assertSessionHasErrors('version_proyecto_id');
 
         // El estudiante consulta sus inscripciones.
         $this->abrirPagina($estudiante, '/mis-inscripciones', 'HU-32');
@@ -352,7 +330,7 @@ class EstudianteTest extends UsabilidadTestCase
     {
         $estudiante = $this->estudiante();
 
-        $prohibidas = ['/users', '/auditoria', '/reportes', '/rubricas', '/semilleros/create', '/eventos/create'];
+        $prohibidas = ['/users', '/reportes', '/rubricas', '/semilleros/create', '/eventos/create'];
 
         foreach ($prohibidas as $url) {
             $respuesta = $this->actingAs($estudiante)->get($url);

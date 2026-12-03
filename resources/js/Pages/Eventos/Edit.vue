@@ -82,26 +82,6 @@
                                 </div>
                             </div>
 
-                            <!-- Precio -->
-                            <div>
-                                <label for="precio" class="block text-sm font-medium text-gray-700 mb-2">
-                                    Precio <span class="text-red-500">*</span>
-                                </label>
-                                <div class="relative">
-                                    <span class="absolute left-3 top-2 text-gray-500">$</span>
-                                    <input
-                                        v-model.number="form.precio"
-                                        type="number"
-                                        id="precio"
-                                        min="0"
-                                        step="0.01"
-                                        required
-                                        class="w-full pl-8 pr-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                                    />
-                                </div>
-                                <div v-if="form.errors.precio" class="text-red-600 text-sm mt-1">{{ form.errors.precio }}</div>
-                            </div>
-
                             <!-- Fechas -->
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <div>
@@ -112,9 +92,11 @@
                                         v-model="form.fecha_inicio"
                                         type="datetime-local"
                                         id="fecha_inicio"
+                                        :min="minFechaInicio"
                                         required
                                         class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                                     />
+                                    <p class="mt-1 text-xs text-gray-500">Si cambias el horario, elige una hora igual o posterior a la actual ({{ zonaHoraria }}).</p>
                                     <div v-if="form.errors.fecha_inicio" class="text-red-600 text-sm mt-1">{{ form.errors.fecha_inicio }}</div>
                                 </div>
 
@@ -126,6 +108,7 @@
                                         v-model="form.fecha_fin"
                                         type="datetime-local"
                                         id="fecha_fin"
+                                        :min="minFechaFin"
                                         class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                                     />
                                     <div v-if="form.errors.fecha_fin" class="text-red-600 text-sm mt-1">{{ form.errors.fecha_fin }}</div>
@@ -161,25 +144,42 @@
                                 <p class="text-sm text-gray-500 mt-1">Deja vacío si no hay límite de participantes</p>
                                 <div v-if="form.errors.cupo_maximo" class="text-red-600 text-sm mt-1">{{ form.errors.cupo_maximo }}</div>
                             </div>
-
-                            <!-- Estado -->
-                            <div>
-                                <label for="estado" class="block text-sm font-medium text-gray-700 mb-2">
-                                    Estado <span class="text-red-500">*</span>
-                                </label>
-                                <select
-                                    v-model="form.estado"
-                                    id="estado"
-                                    required
-                                    class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                                >
-                                    <option value="activo">Activo</option>
-                                    <option value="inactivo">Inactivo</option>
-                                    <option value="finalizado">Finalizado</option>
-                                </select>
-                                <div v-if="form.errors.estado" class="text-red-600 text-sm mt-1">{{ form.errors.estado }}</div>
-                            </div>
                         </div>
+
+                        <SelectorFacultadesEvento
+                            v-model:alcance="form.alcance_facultades"
+                            v-model:permitidas="form.facultades_permitidas"
+                            :facultades="facultades"
+                            :errores="form.errors"
+                        />
+
+                        <ConfiguracionModalidadesEvento
+                            v-model="form.modalidades_participacion"
+                            :modalidades="modalidades"
+                            :errores="form.errors"
+                        />
+
+                        <!-- Nota con la que se aprueba el proyecto en este evento -->
+                        <div class="mt-6 rounded-xl border border-indigo-100 bg-indigo-50/40 p-4 sm:p-6">
+                            <label for="nota-aprobatoria" class="block text-sm font-semibold text-gray-900">Nota mínima para aprobar</label>
+                            <p class="mt-0.5 text-xs text-gray-600">Sobre 100. El proyecto aprueba si su nota final es igual o mayor.</p>
+                            <div class="mt-2 flex items-center gap-2">
+                                <input id="nota-aprobatoria" v-model.number="form.nota_aprobatoria" type="number" min="1" max="100" step="0.01" required class="w-28 rounded-lg border-gray-300 text-sm focus:border-indigo-500 focus:ring-indigo-500" />
+                                <span class="text-sm text-gray-600">/ 100</span>
+                            </div>
+                            <div v-if="form.errors.nota_aprobatoria" class="mt-1 text-sm text-red-600">{{ form.errors.nota_aprobatoria }}</div>
+                        </div>
+
+                        <section aria-labelledby="rubrica-evento" class="mt-6 space-y-4 rounded-xl border border-indigo-100 bg-indigo-50/40 p-4 sm:p-6">
+                            <div>
+                                <h2 id="rubrica-evento" class="text-lg font-semibold text-gray-900">Rúbrica de evaluación</h2>
+                                <p v-if="rubricaEvento?.modalidad" class="mt-1 text-sm text-gray-600">Modalidad · {{ rubricaEvento.modalidad }}</p>
+                                <InputError class="mt-1" :message="form.errors.rubrica || form.errors['rubrica.id']" />
+                            </div>
+                            <CamposRubricaEvento v-if="form.rubrica" v-model="form.rubrica" :errores="form.errors"
+                                :bloquear-criterios="rubricaEvento.evaluaciones_exists" :exigir-contenido="false" />
+                            <p v-else class="text-sm text-gray-600">Este evento no tiene una rúbrica propia vinculada.</p>
+                        </section>
 
                         <!-- Botones -->
                         <div class="mt-8 flex justify-end space-x-3">
@@ -205,33 +205,63 @@
 </template>
 
 <script setup>
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
+import { useHoraProgramacion } from '@/utils/fechas';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import CamposRubricaEvento from '@/Components/CamposRubricaEvento.vue';
+import InputError from '@/Components/InputError.vue';
+import SelectorFacultadesEvento from '@/Components/SelectorFacultadesEvento.vue';
+import ConfiguracionModalidadesEvento from '@/Components/ConfiguracionModalidadesEvento.vue';
 
 const props = defineProps({
     evento: Object,
     auth: Object,
+    facultades: Array,
+    modalidades: Array,
+    fechaInicioLocal: String,
+    fechaFinLocal: String,
+    zonaHoraria: { type: String, required: true },
+    rubricaEvento: { type: Object, default: null },
 });
 
-// Formatear las fechas para datetime-local
-const formatDateForInput = (date) => {
-    if (!date) return '';
-    const d = new Date(date);
-    return d.toISOString().slice(0, 16);
-};
+const rubricaOriginal = props.rubricaEvento ? {
+    id: props.rubricaEvento.id,
+    nombre: props.rubricaEvento.nombre,
+    descripcion: props.rubricaEvento.descripcion ?? '',
+    criterios: props.rubricaEvento.criterios.map(({ criterio, peso, puntaje_maximo }) => ({
+        criterio,
+        peso: Number(peso),
+        puntaje_maximo: Number(puntaje_maximo),
+    })),
+} : null;
 
 const form = useForm({
     titulo: props.evento.titulo || '',
     descripcion: props.evento.descripcion || '',
     imagen: null,
-    precio: props.evento.precio || 0,
-    fecha_inicio: formatDateForInput(props.evento.fecha_inicio) || '',
-    fecha_fin: formatDateForInput(props.evento.fecha_fin) || '',
+    modalidades_participacion: props.evento.opciones_participacion.map(({ modalidad, precio, enlace_pago }) => ({
+        modalidad,
+        precio: precio ?? '',
+        enlace_pago: enlace_pago ?? '',
+    })),
+    fecha_inicio: props.fechaInicioLocal ?? '',
+    fecha_fin: props.fechaFinLocal ?? '',
     ubicacion: props.evento.ubicacion || '',
     cupo_maximo: props.evento.cupo_maximo || '',
-    estado: props.evento.estado || 'activo',
+    alcance_facultades: props.evento.facultades_permitidas ? 'seleccionadas' : 'todas',
+    facultades_permitidas: props.evento.facultades_permitidas ?? [],
+    nota_aprobatoria: props.evento.nota_aprobatoria ?? 60,
+    rubrica: rubricaOriginal ? { ...rubricaOriginal, criterios: rubricaOriginal.criterios.map((criterio) => ({ ...criterio })) } : null,
 });
+
+const horaActual = useHoraProgramacion(props.zonaHoraria);
+const minFechaInicio = computed(() => form.fecha_inicio === props.fechaInicioLocal && form.fecha_inicio < horaActual.value
+    ? undefined
+    : horaActual.value);
+const minFechaFin = computed(() => form.fecha_fin === (props.fechaFinLocal ?? '') || form.fecha_inicio > horaActual.value
+    ? form.fecha_inicio
+    : horaActual.value);
 
 const imagePreview = ref(null);
 
@@ -248,6 +278,11 @@ const handleImageChange = (event) => {
 };
 
 const submit = () => {
+    if (form.modalidades_participacion.length === 0) {
+        form.setError('modalidades_participacion', 'Selecciona al menos una modalidad de participación.');
+        return;
+    }
+
     form.transform((data) => {
         const datos = { ...data, _method: 'PUT' };
 
@@ -255,6 +290,23 @@ const submit = () => {
         // vacío el servidor sobrescribiría la imagen actual del evento.
         if (!(datos.imagen instanceof File)) {
             delete datos.imagen;
+        }
+
+        if (datos.rubrica) {
+            const { criterios, ...cabecera } = datos.rubrica;
+            const cambiaronCriterios = !props.rubricaEvento.evaluaciones_exists
+                && JSON.stringify(criterios) !== JSON.stringify(rubricaOriginal.criterios);
+            const cambioCabecera = cabecera.nombre !== rubricaOriginal.nombre || cabecera.descripcion !== rubricaOriginal.descripcion;
+
+            if (cambiaronCriterios) {
+                datos.rubrica = { ...cabecera, criterios };
+            } else if (cambioCabecera) {
+                datos.rubrica = cabecera;
+            } else {
+                delete datos.rubrica;
+            }
+        } else {
+            delete datos.rubrica;
         }
 
         return datos;

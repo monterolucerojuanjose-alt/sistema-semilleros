@@ -11,6 +11,7 @@ const props = defineProps({
 
 const rol = computed(() => props.user.roles?.[0]?.name ?? 'Sin rol asignado');
 const estaActivo = computed(() => props.user.estado !== 'inactivo');
+const estaPendiente = computed(() => !props.user.email_verified_at);
 
 const COLOR_ROL = {
     'Administrador': 'bg-red-100 text-red-700',
@@ -82,10 +83,10 @@ const formatFecha = (fecha) => {
                                 <span
                                     :class="[
                                         'rounded-full px-2.5 py-1 text-xs font-semibold',
-                                        estaActivo ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-600',
+                                        estaPendiente ? 'bg-amber-100 text-amber-800' : (estaActivo ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-600'),
                                     ]"
                                 >
-                                    {{ estaActivo ? 'Activo' : 'Inactivo' }}
+                                    {{ estaPendiente ? 'Pendiente' : (estaActivo ? 'Activo' : 'Inactivo') }}
                                 </span>
                             </div>
                         </div>
@@ -132,14 +133,6 @@ const formatFecha = (fecha) => {
                     <li v-for="semillero in user.semilleros_aprobados" :key="semillero.id">
                         <Link :href="route('semilleros.show', semillero.id)" class="flex items-center justify-between gap-3 py-2.5 transition-colors hover:text-indigo-600">
                             <span class="truncate text-sm">{{ semillero.nombre }}</span>
-                            <span
-                                :class="[
-                                    'shrink-0 rounded-full px-2 py-0.5 text-xs font-medium',
-                                    semillero.estado === 'activo' ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-600',
-                                ]"
-                            >
-                                {{ semillero.estado }}
-                            </span>
                         </Link>
                     </li>
                 </ul>
@@ -152,14 +145,6 @@ const formatFecha = (fecha) => {
                     <li v-for="semillero in user.semilleros_como_tutor" :key="semillero.id">
                         <Link :href="route('semilleros.show', semillero.id)" class="flex items-center justify-between gap-3 py-2.5 transition-colors hover:text-indigo-600">
                             <span class="truncate text-sm">{{ semillero.nombre }}</span>
-                            <span
-                                :class="[
-                                    'shrink-0 rounded-full px-2 py-0.5 text-xs font-medium',
-                                    semillero.estado === 'activo' ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-600',
-                                ]"
-                            >
-                                {{ semillero.estado }}
-                            </span>
                         </Link>
                     </li>
                 </ul>

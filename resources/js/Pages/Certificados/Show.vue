@@ -160,6 +160,7 @@
 </template>
 
 <script setup>
+import { confirmarAccion } from '@/utils/confirmacion';
 import { computed } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
@@ -198,8 +199,13 @@ const fechaLarga = (valor) => {
     return new Date(anio, mes - 1, dia).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' });
 };
 
-const eliminar = () => {
-    if (confirm(`¿Eliminar el certificado «${props.certificado.titulo}» de ${props.certificado.usuario?.name}? Esta acción no se puede deshacer.`)) {
+const eliminar = async () => {
+    if (await confirmarAccion({
+        titulo: 'Eliminar certificado',
+        mensaje: `Se eliminará «${props.certificado.titulo}». Esta acción no se puede deshacer.`,
+        accion: 'Eliminar certificado',
+        peligrosa: true,
+    })) {
         router.delete(route('certificados.destroy', props.certificado.id));
     }
 };

@@ -1,0 +1,25 @@
+{
+    "rol": "Coordinador",
+    "usuarios": [
+        { "nombre": "Ricardo Andres Jaramillo Moreno", "email": "ricardo.jaramillo@umariana.edu.co", "facultad": "Ciencias de la Salud", "programa": "Enfermería", "semillero": "Alquimista", "codigo": "SIENF1" },
+        { "nombre": "John Sebastian Villa", "email": "john.villa@umariana.edu.co", "facultad": "Educación", "programa": "Licenciatura en Educación Infantil", "semillero": "Apei", "codigo": "SIEIN1" },
+        { "nombre": "Laurin Rengifo Rengifo", "email": "laurin.rengifo@umariana.edu.co", "facultad": "Humanidades y Ciencias Sociales", "programa": "Psicología", "semillero": "Bagua", "codigo": "SIPSI1" },
+        { "nombre": "Ginna Marcela Ardila Villareal", "email": "ginna.ardila@umariana.edu.co", "facultad": "Ciencias de la Salud", "programa": "Terapia Ocupacional", "semillero": "Dharma", "codigo": "SITEO1" },
+        { "nombre": "Javier Mauricio López Moreno", "email": "javier.lopez@umariana.edu.co", "facultad": "Ingeniería", "programa": "Ingeniería de Sistemas", "semillero": "Elite / ENTREPRENEURSHIP LEA", "codigo": "SIISI1" },
+        { "nombre": "Martha Cristina Ruiz Eraso", "email": "martha.ruiz@umariana.edu.co", "facultad": "Ciencias de la Salud", "programa": "Tecnología en Regencia de Farmacia", "semillero": "Eslum", "codigo": "SIREG1" },
+        { "nombre": "Adriana Paola Vera Hernandez", "email": "adriana.vera@umariana.edu.co", "facultad": "Educación", "programa": "Licenciatura en Educación Básica Primaria", "semillero": "Forma / Formación de Maestro", "codigo": "SIEPR1" },
+        { "nombre": "Nubia Del Rosario González Martínez", "email": "nubia.gonzalez@umariana.edu.co", "facultad": "Ciencias Contables, Económicas y Administrativas", "programa": "Administración de Negocios Internacionales", "semillero": "GEAN – Grupo Emprendedor de Administración de Negocios Internacionales", "codigo": "SIANI1" },
+        { "nombre": "Eliana Camila Delgado Ramos", "email": "eliana.delgado@umariana.edu.co", "facultad": "Ciencias de la Salud", "programa": "Fisioterapia", "semillero": "Kivnon", "codigo": "SIFIS1" },
+        { "nombre": "Jose Fernando Araujo Lopez", "email": "jose.araujo@umariana.edu.co", "facultad": "Ciencias Contables, Económicas y Administrativas", "programa": "Mercadeo", "semillero": "Mind", "codigo": "SIMER1" },
+        { "nombre": "Ana Maria Ceron Rosales", "email": "ana.ceron@umariana.edu.co", "facultad": "Ciencias Contables, Económicas y Administrativas", "programa": "Contaduría Pública", "semillero": "Quimera", "codigo": "SICON1" },
+        { "nombre": "Giovanny Alexander Jurado Davila", "email": "giovanny.jurado@umariana.edu.co", "facultad": "Ciencias de la Salud", "programa": "Tecnología en Radiodiagnóstico y Radioterapia", "semillero": "Roentgen", "codigo": "SIRAD1" },
+        { "nombre": "Diana Gabriela Andrade Jaramillo", "email": "diana.andrade@umariana.edu.co", "facultad": "Ciencias de la Salud", "programa": "Nutrición y Dietética", "semillero": "SICEIN – Semillero de Investigación con Espíritu Innovador para la Nutrición", "codigo": "SIND1" },
+        { "nombre": "John Jairo Rodríguez Saavedra", "email": "john.rodriguez@umariana.edu.co", "facultad": "Humanidades y Ciencias Sociales", "programa": "Comunicación Social", "semillero": "SICS – Semillero de Investigación de Comunicación Social", "codigo": "SICOM1" },
+        { "nombre": "Fausto Andrés Escobar Revelo", "email": "fausto.escobar@umariana.edu.co", "facultad": "Ingeniería", "programa": "Ingeniería Mecatrónica", "semillero": "SINDATRONIC – Semillero de Investigación de Ing. Mecatrónica", "codigo": "SIIME1" },
+        { "nombre": "Rafael Leonidas Hernandez Benavides", "email": "rafael.hernandez@umariana.edu.co", "facultad": "Ingeniería", "programa": "Ingeniería de Procesos", "semillero": "SIIDEP – Semillero de Investigación, Innovación y Desarrollo de Procesos", "codigo": "SIIPR1" },
+        { "nombre": "Ayda Carolina Alvarado Hidalgo", "email": "ayda.alvarado@umariana.edu.co", "facultad": "Humanidades y Ciencias Sociales", "programa": "Derecho", "semillero": "Semillero Iussum", "codigo": "SIDER1" },
+        { "nombre": "Sebastian Armando Alvarado Chavez", "email": "sebastian.alvarado@umariana.edu.co", "facultad": "Ingeniería", "programa": "Ingeniería Civil", "semillero": "Sice – Scientific In", "codigo": "SIICI1" },
+        { "nombre": "Jennifer Jimenez Paz", "email": "jennifer.jimenez@umariana.edu.co", "facultad": "Ingeniería", "programa": "Ingeniería Ambiental", "semillero": "Taripahuasi", "codigo": "SIIAM1" },
+        { "nombre": "Paula Andrea Rosero Lombana", "email": "paula.rosero@umariana.edu.co", "facultad": "Humanidades y Ciencias Sociales", "programa": "Trabajo Social", "semillero": "Yachay", "codigo": "SITRA1" }
+    ]
+}

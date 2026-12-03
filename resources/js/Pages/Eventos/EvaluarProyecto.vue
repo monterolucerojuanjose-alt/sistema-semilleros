@@ -14,7 +14,7 @@
                         </Link>
                         <div>
                             <h1 class="text-3xl font-bold text-gray-900">
-                                {{ participante.estado_evaluacion === 'evaluado' ? 'Ver Evaluación' : 'Evaluar Proyecto' }}
+                                {{ calificacion ? 'Ver evaluación' : 'Evaluar proyecto' }}
                             </h1>
                             <p class="text-gray-600 mt-2">{{ participante.titulo_proyecto }}</p>
                         </div>
@@ -63,40 +63,42 @@
                             </div>
                         </div>
 
+                        <!-- Formato de inscripción: lo que el equipo presentó, para calificar con contexto -->
+                        <FormatoInscripcionVista
+                            v-if="participante.formato_inscripcion"
+                            :formato="participante.formato_inscripcion"
+                            :url-pdf="route('propuestas.formato', participante.id)"
+                        />
+
+                        <div v-if="!calificacion && ventanaEvaluacion !== 'abierta'" class="rounded-xl border border-amber-200 bg-amber-50 p-4 sm:p-6">
+                            <h2 class="text-lg font-semibold text-amber-900">{{ ventanaEvaluacion === 'cerrada' ? 'Evaluación cerrada' : 'Evaluación aún no disponible' }}</h2>
+                            <p v-if="ventanaEvaluacion === 'pendiente'" class="mt-2 text-sm text-amber-900">Podrás calificar desde el {{ formatDate(participante.evento?.fecha_inicio) }} hasta el {{ formatDate(participante.evento?.fecha_fin) }}.</p>
+                            <p v-else-if="ventanaEvaluacion === 'sin_fecha_fin'" class="mt-2 text-sm text-amber-900">Coordinación debe registrar la fecha de cierre del evento para habilitar la calificación.</p>
+                            <p v-else class="mt-2 text-sm text-amber-900">El evento ya no admite calificaciones.</p>
+                            <button v-if="ventanaEvaluacion !== 'cerrada'" type="button" class="mt-3 rounded-lg border border-amber-300 px-3 py-2 text-sm font-medium text-amber-900 hover:bg-amber-100" @click="router.reload()">Actualizar disponibilidad</button>
+                        </div>
+
                         <!-- Sin rúbrica disponible -->
-                        <div v-if="participante.estado_evaluacion !== 'evaluado' && rubricas.length === 0" class="bg-amber-50 border border-amber-200 rounded-lg p-6">
+                        <div v-else-if="!calificacion && rubricas.length === 0" class="bg-amber-50 border border-amber-200 rounded-lg p-6">
                             <h2 class="text-lg font-bold text-amber-900 mb-2">No hay ninguna rúbrica para calificar esta propuesta</h2>
                             <p class="text-sm text-amber-800">
-                                No existe una rúbrica para la modalidad «{{ participante.modalidad || 'sin modalidad' }}» de este evento, ni una
-                                rúbrica genérica de respaldo. Pide al coordinador o administrador que cree una en
-                                <span class="font-medium">Rúbricas</span>, ligada a este evento y modalidad (o genérica), para poder calificar.
+                                Coordinación debe configurar una rúbrica para este evento antes de recibir calificaciones.
                             </p>
                         </div>
 
                         <!-- Formulario de Evaluación -->
-                        <div v-else-if="participante.estado_evaluacion !== 'evaluado'" class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                        <div v-else-if="!calificacion" class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
                             <h2 class="text-xl font-bold text-gray-900 mb-4">Evaluación del Proyecto</h2>
 
                             <form @submit.prevent="submit">
                                 <div class="space-y-6">
-                                    <!-- Selector de rúbrica, si hay más de una candidata -->
-                                    <div v-if="rubricas.length > 1">
-                                        <label for="rubrica_id" class="block text-sm font-medium text-gray-700 mb-2">
-                                            Rúbrica a usar
-                                        </label>
-                                        <select
-                                            id="rubrica_id"
-                                            v-model.number="form.rubrica_id"
-                                            class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                        >
-                                            <option v-for="r in rubricas" :key="r.id" :value="r.id">{{ r.nombre }}</option>
-                                        </select>
-                                    </div>
-
-                                    <!-- Cómo calificar con esta rúbrica -->
-                                    <div v-if="rubricaSeleccionada?.descripcion" class="rounded-lg border border-indigo-100 bg-indigo-50 p-4">
-                                        <p class="text-xs font-semibold uppercase tracking-wide text-indigo-700">Cómo calificar con esta rúbrica</p>
-                                        <p class="mt-1 whitespace-pre-line text-sm text-indigo-900">{{ rubricaSeleccionada.descripcion }}</p>
+                                    <p v-if="form.errors.rubrica_id || form.errors.puntajes" role="alert" class="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+                                        {{ form.errors.rubrica_id || form.errors.puntajes }}
+                                    </p>
+                                    <div v-if="rubricaSeleccionada" class="rounded-lg border border-indigo-100 bg-indigo-50 p-4">
+                                        <p class="text-xs font-semibold text-indigo-700">Rúbrica asignada para el evento</p>
+                                        <h3 class="mt-1 font-semibold text-indigo-950 [overflow-wrap:anywhere]">{{ rubricaSeleccionada.nombre }}</h3>
+                                        <p v-if="rubricaSeleccionada.descripcion" class="mt-2 whitespace-pre-line text-sm text-indigo-900 [overflow-wrap:anywhere]">{{ rubricaSeleccionada.descripcion }}</p>
                                     </div>
 
                                     <!-- Tabla de criterios -->
@@ -291,8 +293,8 @@
                                 <!-- Nota Final -->
                                 <div class="bg-green-50 border border-green-200 rounded-lg p-4 text-center">
                                     <p class="text-sm text-gray-600 mb-1">Nota Final</p>
-                                    <p class="text-4xl font-bold text-green-600">{{ participante.nota_final }} / 100</p>
-                                    <p class="text-xs text-gray-500 mt-2">Evaluado el {{ formatDate(participante.fecha_evaluacion) }}</p>
+                                    <p class="text-4xl font-bold text-green-600">{{ calificacion.nota_final }} / 100</p>
+                                    <p class="text-xs text-gray-500 mt-2">Evaluado el {{ formatDate(calificacion.fecha_evaluacion) }}</p>
                                 </div>
 
                                 <!-- Desglose por criterio, si quedó registrado con rúbrica -->
@@ -314,7 +316,7 @@
                                 <div>
                                     <p class="text-sm font-medium text-gray-700 mb-2">Análisis General</p>
                                     <div class="bg-gray-50 p-4 rounded-md">
-                                        <p class="text-gray-900 whitespace-pre-line">{{ participante.analisis_proyecto }}</p>
+                                        <p class="text-gray-900 whitespace-pre-line">{{ calificacion.analisis_proyecto }}</p>
                                     </div>
                                 </div>
 
@@ -322,7 +324,7 @@
                                 <div>
                                     <p class="text-sm font-medium text-gray-700 mb-2">Fortalezas</p>
                                     <div class="bg-green-50 p-4 rounded-md">
-                                        <p class="text-gray-900 whitespace-pre-line">{{ participante.fortalezas }}</p>
+                                        <p class="text-gray-900 whitespace-pre-line">{{ calificacion.fortalezas }}</p>
                                     </div>
                                 </div>
 
@@ -330,7 +332,7 @@
                                 <div>
                                     <p class="text-sm font-medium text-gray-700 mb-2">Aspectos a Mejorar</p>
                                     <div class="bg-yellow-50 p-4 rounded-md">
-                                        <p class="text-gray-900 whitespace-pre-line">{{ participante.debilidades }}</p>
+                                        <p class="text-gray-900 whitespace-pre-line">{{ calificacion.debilidades }}</p>
                                     </div>
                                 </div>
 
@@ -338,7 +340,7 @@
                                 <div>
                                     <p class="text-sm font-medium text-gray-700 mb-2">Recomendaciones</p>
                                     <div class="bg-blue-50 p-4 rounded-md">
-                                        <p class="text-gray-900 whitespace-pre-line">{{ participante.recomendaciones }}</p>
+                                        <p class="text-gray-900 whitespace-pre-line">{{ calificacion.recomendaciones }}</p>
                                     </div>
                                 </div>
                             </div>
@@ -368,9 +370,9 @@
                             <div class="space-y-2">
                                 <div class="flex items-center">
                                     <Avatar :usuario="participante.usuario" tamano="h-12 w-12" texto-tamano="text-lg" />
-                                    <div class="ml-3">
+                                    <div class="ml-3 min-w-0">
                                         <p class="font-medium text-gray-900">{{ participante.usuario?.name }}</p>
-                                        <p class="text-sm text-gray-500">{{ participante.usuario?.email }}</p>
+                                        <p class="break-all text-sm text-gray-500">{{ participante.usuario?.email }}</p>
                                     </div>
                                 </div>
                             </div>
@@ -418,45 +420,44 @@
 </template>
 
 <script setup>
-import { Head, Link, useForm } from '@inertiajs/vue3';
-import { computed, watch } from 'vue';
+import { confirmarAccion } from '@/utils/confirmacion';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { computed, onUnmounted, watch } from 'vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Avatar from '@/Components/Avatar.vue';
+import FormatoInscripcionVista from '@/Components/FormatoInscripcionVista.vue';
 
 const props = defineProps({
     participante: Object,
     rubricas: { type: Array, default: () => [] },
     evaluacionExistente: { type: Object, default: null },
+    calificacion: { type: Object, default: null },
+    ventanaEvaluacion: String,
+    evaluacionCambiaEnMs: { type: Number, default: null },
     auth: Object,
 });
 
-// Puntajes ya registrados, si se vuelve a abrir una evaluación para
-// corregirla antes de que el jurado la marque como definitiva.
-const puntajesPrevios = {};
-if (props.evaluacionExistente?.detalle_evaluaciones) {
-    for (const detalle of props.evaluacionExistente.detalle_evaluaciones) {
-        puntajesPrevios[detalle.criterio_id] = detalle.puntaje;
+let temporizadorVentana;
+watch(() => props.evaluacionCambiaEnMs, (demora) => {
+    clearTimeout(temporizadorVentana);
+    if (demora !== null) {
+        temporizadorVentana = setTimeout(() => router.reload(), Math.min(demora + 250, 2_147_483_647));
     }
-}
+}, { immediate: true });
+onUnmounted(() => clearTimeout(temporizadorVentana));
 
 const form = useForm({
-    rubrica_id: props.evaluacionExistente?.rubrica_id ?? props.rubricas[0]?.id ?? null,
-    puntajes: puntajesPrevios,
-    analisis_proyecto: props.participante.analisis_proyecto || '',
-    fortalezas: props.participante.fortalezas || '',
-    debilidades: props.participante.debilidades || '',
-    recomendaciones: props.participante.recomendaciones || '',
+    rubrica_id: props.rubricas[0]?.id ?? null,
+    puntajes: {},
+    analisis_proyecto: '',
+    fortalezas: '',
+    debilidades: '',
+    recomendaciones: '',
 });
 
-const rubricaSeleccionada = computed(() => props.rubricas.find((r) => r.id === form.rubrica_id) ?? null);
-
-// Al cambiar de rúbrica se limpian los puntajes: los de la rúbrica anterior
-// no pertenecen a los criterios de la nueva, y dejarlos desincronizaba el
-// contador de progreso (podía marcar más criterios evaluados que los que
-// tiene la rúbrica elegida, o enviar puntajes de criterios que no son de
-// esta rúbrica). watch() sin "immediate" no se dispara con el valor inicial,
-// así que no borra los puntajes ya guardados al abrir la pantalla.
-watch(() => form.rubrica_id, () => {
+const rubricaSeleccionada = computed(() => props.rubricas[0] ?? null);
+watch(() => rubricaSeleccionada.value?.criterios.map((criterio) => criterio.id).join(','), () => {
+    form.rubrica_id = rubricaSeleccionada.value?.id ?? null;
     form.puntajes = {};
 });
 
@@ -508,8 +509,12 @@ const calcularNotaFinal = () => {
     return notaFinal;
 };
 
-const submit = () => {
-    if (confirm('¿Estás seguro de guardar esta evaluación?')) {
+const submit = async () => {
+    if (await confirmarAccion({
+        titulo: 'Guardar evaluación',
+        mensaje: '¿Quieres registrar la calificación y las observaciones de esta evaluación?',
+        accion: 'Guardar evaluación',
+    })) {
         form.post(route('proyectos.evaluar', props.participante.id));
     }
 };

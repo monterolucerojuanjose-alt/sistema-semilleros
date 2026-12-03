@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\DB;
 abstract class UsabilidadTestCase extends BaseTestCase
 {
     use DatabaseTransactions;
+    use \Tests\ConFormatoInscripcion;
 
     protected function setUp(): void
     {
@@ -44,6 +45,28 @@ abstract class UsabilidadTestCase extends BaseTestCase
         $this->assertNotNull($usuario, "No hay ningún usuario con el rol «{$rol}» en los datos de prueba.");
 
         return $usuario;
+    }
+
+    /**
+     * Un estudiante nuevo, con el correo confirmado y sin semillero: un
+     * estudiante solo puede pertenecer a UN semillero, así que las pruebas que
+     * inscriben a alguien necesitan uno libre. Se deshace al terminar la prueba.
+     */
+    protected function estudianteSinSemillero(?string $facultad = null, ?string $programa = null): User
+    {
+        $facultad ??= 'Ingeniería';
+        $estudiante = User::create([
+            'name' => 'Estudiante de usabilidad',
+            'email' => 'usabilidad.' . uniqid() . '@umariana.edu.co',
+            'password' => bcrypt('Clave-de-prueba-2026'),
+            'facultad' => $facultad,
+            'programa' => $programa ?? (\App\Support\CatalogoAcademico::programasDe($facultad)[0] ?? null),
+            'estado' => 'activo',
+        ]);
+        $estudiante->forceFill(['email_verified_at' => now()])->save();
+        $estudiante->assignRole('Estudiante');
+
+        return $estudiante;
     }
 
     /**

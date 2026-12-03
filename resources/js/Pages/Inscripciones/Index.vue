@@ -5,15 +5,18 @@
                 <h2 class="font-semibold text-xl text-gray-800 leading-tight">
                     Inscripciones al Encuentro Institucional
                 </h2>
+                <!-- La ruta «inscripciones.create» ya no existe: el estudiante se
+                     inscribe desde la pantalla de Eventos. Apuntar a una ruta
+                     inexistente hacía fallar la página (pantalla en blanco). -->
                 <Link
                     v-if="page.props.auth?.user?.roles?.some(role => role.name === 'Estudiante')"
-                    :href="route('inscripciones.create')"
+                    :href="route('eventos.index')"
                     class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors duration-200 flex items-center"
                 >
                     <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
                     </svg>
-                    Nueva Inscripción
+                    Inscribirme a un evento
                 </Link>
             </div>
         </template>
@@ -26,7 +29,7 @@
                         <!-- Botón para expandir/colapsar filtros -->
                         <button
                             @click="showAdvancedFilters = !showAdvancedFilters"
-                            class="flex items-center justify-between w-full text-left text-sm font-medium text-gray-700 hover:text-gray-900 mb-4"
+                            class="mb-4 flex min-h-[40px] w-full items-center justify-between rounded-md py-2 text-left text-sm font-medium text-gray-700 hover:text-gray-900"
                         >
                             <span class="flex items-center">
                                 <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -209,12 +212,13 @@
                                             >
                                                 Ver
                                             </Link>
-                                            <Link
+                                            <!-- <a> y no <Link>: el comprobante es un PDF, no una pantalla de Inertia. -->
+                                            <a
                                                 :href="route('inscripciones.comprobante', inscripcion.id)"
                                                 class="text-green-600 hover:text-green-900"
                                             >
                                                 PDF
-                                            </Link>
+                                            </a>
                                         </td>
                                     </tr>
                                 </tbody>
@@ -262,12 +266,12 @@
                                     >
                                         Ver Detalles
                                     </Link>
-                                    <Link
+                                    <a
                                         :href="route('inscripciones.comprobante', inscripcion.id)"
                                         class="bg-green-600 hover:bg-green-700 text-white py-2 px-3 rounded-md text-sm font-medium transition-colors duration-200"
                                     >
                                         PDF
-                                    </Link>
+                                    </a>
                                 </div>
                             </div>
                         </div>

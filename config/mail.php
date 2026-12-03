@@ -100,4 +100,43 @@ return [
         'name' => env('MAIL_FROM_NAME', 'Example'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Direcciones de las cuentas de prueba (nunca reciben correo)
+    |--------------------------------------------------------------------------
+    |
+    | Las cuentas de demostración tienen correos @umariana.edu.co inventados
+    | que podrían ser de personas reales. Los mensajes a estas direcciones se
+    | descartan y quedan en el registro (App\Listeners\BloquearCorreosDePrueba).
+    | Se aceptan comodines con *. Se puede reemplazar con MAIL_NO_ENVIAR_A
+    | (lista separada por comas).
+    |
+    */
+
+    'no_enviar_a' => array_values(array_filter(array_map('trim', explode(',', (string) env('MAIL_NO_ENVIAR_A', implode(',', [
+        'demo.*@umariana.edu.co',
+        'recorrido.*@umariana.edu.co',
+        '*.rol@umariana.edu.co',
+        'admin@umariana.edu.co',
+        'estudiante@umariana.edu.co',
+        'estudiante2@umariana.edu.co',
+        'jurado@umariana.edu.co',
+        'maria.gonzalez@umariana.edu.co',
+        'pedro.rodriguez@umariana.edu.co',
+        'ana.lopez@umariana.edu.co',
+        'carlos.ruiz@umariana.edu.co',
+        'laura.torres@umariana.edu.co',
+        'coordinador.salud@umariana.edu.co',
+        'tutor.salud@umariana.edu.co',
+        'estudiante.salud@umariana.edu.co',
+        'tutor.contables@umariana.edu.co',
+        'tutor.humanidades@umariana.edu.co',
+        'estudiante.enfermeria@umariana.edu.co',
+        'estudiante.contables@umariana.edu.co',
+        'estudiante.derecho@umariana.edu.co',
+        'estudiante.psicologia@umariana.edu.co',
+        '*@example.com',
+        '*@example.org',
+    ])))))),
+
 ];

@@ -35,6 +35,7 @@
                 <button
                     v-for="tarjeta in tarjetas" :key="tarjeta.etiqueta"
                     type="button"
+                    :aria-pressed="selectedEstado === tarjeta.estado"
                     @click="selectedEstado = tarjeta.estado"
                     :class="[
                         'cursor-pointer rounded-xl border bg-white p-4 text-left shadow-sm transition-colors hover:border-indigo-300 hover:bg-indigo-50/40',
@@ -57,42 +58,44 @@
 
             <!-- Filtros -->
             <div class="flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-                <div class="relative min-w-0 flex-1 sm:max-w-xs">
-                    <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <div class="relative w-full sm:min-w-48 sm:max-w-xs sm:flex-1">
+                    <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 19a8 8 0 110-16 8 8 0 010 16z" />
                     </svg>
                     <input
                         v-model="search"
                         type="search"
-                        placeholder="Buscar por proyecto…"
-                        class="w-full rounded-lg border-gray-300 py-1.5 pl-9 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                        aria-label="Buscar inscripción"
+                        placeholder="Proyecto, evento o código"
+                        class="min-h-11 w-full rounded-lg border-gray-300 pl-9 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
                     />
                 </div>
-                <select v-model="selectedEstado" class="rounded-lg border-gray-300 py-1.5 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                <select v-model="selectedEstado" aria-label="Estado de la inscripción" class="min-h-11 w-full rounded-lg border-gray-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:w-auto sm:flex-none">
                     <option value="">Todos los estados</option>
-                    <option v-for="estado in estados" :key="estado" :value="estado">{{ estado }}</option>
+                    <option v-for="estado in estados" :key="estado" :value="estado">{{ estadoTexto(estado) }}</option>
                 </select>
-                <select v-model="selectedTipo" class="rounded-lg border-gray-300 py-1.5 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                <select v-model="selectedTipo" aria-label="Tipo de participación" class="min-h-11 w-full rounded-lg border-gray-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:w-auto sm:flex-none">
                     <option value="">Todos los tipos</option>
                     <option v-for="tipo in tipos" :key="tipo" :value="tipo">{{ tipo }}</option>
                 </select>
                 <button
                     v-if="search || selectedEstado || selectedTipo"
+                    type="button"
                     @click="limpiarFiltros"
                     class="text-xs font-medium text-indigo-600 hover:underline"
                 >
                     Quitar filtros
                 </button>
-                <span class="ml-auto text-xs text-gray-500">
+                <span class="ml-auto text-xs text-gray-500" role="status">
                     {{ filteredInscripciones.length }}
                     {{ filteredInscripciones.length === 1 ? 'registro' : 'registros' }}
                 </span>
             </div>
 
             <!-- Listado: una sola maqueta para escritorio y móvil -->
-            <div v-if="filteredInscripciones.length > 0" class="space-y-3">
+            <div v-if="filteredInscripciones.length > 0" ref="inicioLista" tabindex="-1" aria-label="Listado de inscripciones" class="scroll-mt-24 space-y-3 focus:outline-none">
                 <article
-                    v-for="inscripcion in filteredInscripciones" :key="inscripcion.id"
+                    v-for="inscripcion in inscripcionesPagina" :key="inscripcion.id"
                     class="group rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-md"
                 >
                     <div class="flex flex-col gap-4 sm:flex-row sm:items-start">
@@ -109,7 +112,7 @@
                                     {{ inscripcion.proyecto?.titulo || 'Sin título' }}
                                 </h3>
                                 <span :class="['shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold', estadoClase(inscripcion.estado)]">
-                                    {{ inscripcion.estado }}
+                                    {{ estadoTexto(inscripcion.estado) }}
                                 </span>
                             </div>
 
@@ -124,11 +127,11 @@
                                 <span class="inline-flex items-center gap-1.5 font-mono">
                                     {{ inscripcion.codigo_inscripcion }}
                                 </span>
-                                <span v-if="inscripcion.propuesta_data?.evento" class="inline-flex items-center gap-1.5">
+                                <span v-if="inscripcion.evento" class="inline-flex items-center gap-1.5">
                                     <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                                     </svg>
-                                    {{ inscripcion.propuesta_data.evento.titulo }}
+                                    {{ inscripcion.evento.titulo }}
                                 </span>
                                 <span class="inline-flex items-center gap-1.5">
                                     <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -140,7 +143,7 @@
 
                             <!-- Aula y horario, cuando la propuesta ya fue programada -->
                             <div
-                                v-if="inscripcion.propuesta_data?.aula || inscripcion.propuesta_data?.horario || inscripcion.propuesta_data?.evaluador"
+                                v-if="inscripcion.propuesta_data?.aula || inscripcion.propuesta_data?.horario || inscripcion.propuesta_data?.evaluadores?.length"
                                 class="mt-3 flex flex-wrap gap-2"
                             >
                                 <span v-if="inscripcion.propuesta_data.aula" class="rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
@@ -149,17 +152,55 @@
                                 <span v-if="inscripcion.propuesta_data.horario" class="rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
                                     Horario: {{ inscripcion.propuesta_data.horario }}
                                 </span>
-                                <span v-if="inscripcion.propuesta_data.evaluador" class="rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700">
-                                    Jurado: {{ inscripcion.propuesta_data.evaluador.name }}
+                                <span v-if="inscripcion.propuesta_data.evaluadores?.length" class="rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700">
+                                    Evaluadores · {{ inscripcion.propuesta_data.evaluadores.map((ev) => ev.name).join(' · ') }}
                                 </span>
                             </div>
 
-                            <!-- Motivo del rechazo, para que el estudiante sepa qué corregir -->
+                            <!-- Pago de la modalidad elegida. La pasarela confirma el pago sola
+                                 (webhook) y la inscripción queda confirmada. Si es gratis, nada. -->
+                            <template v-if="Number(inscripcion.propuesta_data?.pago?.precio) > 0 && inscripcion.propuesta_data?.estado !== 'rechazado'">
+                                <div
+                                    v-if="inscripcion.propuesta_data.estado_pago === 'pagado'"
+                                    class="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900"
+                                >
+                                    <strong>Pago confirmado</strong>
+                                    <span>{{ formatearTarifa(inscripcion.propuesta_data.pago.precio) }} · ref. {{ inscripcion.propuesta_data.orden_pago?.referencia }}</span>
+                                </div>
+                                <div
+                                    v-else-if="inscripcion.propuesta_data.estado_pago === 'pagado_sin_cupo'"
+                                    class="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+                                >
+                                    <strong>Pago recibido, pero el evento ya no tenía cupo.</strong> La coordinación gestionará tu reembolso.
+                                </div>
+                                <div
+                                    v-else
+                                    class="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+                                >
+                                    <span>
+                                        <strong>Pago pendiente:</strong>
+                                        {{ formatearTarifa(inscripcion.propuesta_data.pago.precio) }}
+                                        · {{ inscripcion.propuesta_data.pago.modalidad }}
+                                        <template v-if="['rechazado', 'anulado'].includes(inscripcion.propuesta_data.orden_pago?.estado)"> · el último intento fue {{ inscripcion.propuesta_data.orden_pago.estado }}</template>
+                                    </span>
+                                    <a
+                                        v-if="inscripcion.propuesta_data.orden_pago"
+                                        :href="route('pagos.pagar', inscripcion.propuesta_data.orden_pago.id)"
+                                        class="rounded-md bg-amber-600 px-3 py-1.5 font-semibold text-white hover:bg-amber-700"
+                                    >
+                                        Pagar
+                                    </a>
+                                    <span v-else>Consulta al coordinador cómo realizar el pago.</span>
+                                    <span class="w-full text-amber-800/80">Al pagar, el sistema lo confirma automáticamente en unos segundos.</span>
+                                </div>
+                            </template>
+
                             <p
                                 v-if="inscripcion.propuesta_data?.motivo_rechazo"
                                 class="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700"
                             >
-                                <strong>Motivo:</strong> {{ inscripcion.propuesta_data.motivo_rechazo }}
+                                <strong>{{ motivoRechazoTexto(inscripcion.propuesta_data) }}</strong>
+                                <span class="block">{{ inscripcion.propuesta_data.motivo_rechazo }}</span>
                             </p>
                         </div>
 
@@ -172,7 +213,8 @@
                                 >
                                     Ver detalle
                                 </Link>
-                                <Link
+                                <!-- <a> y no <Link>: el comprobante es un PDF, no una pantalla de Inertia. -->
+                                <a
                                     :href="route('inscripciones.comprobante', inscripcion.id)"
                                     class="inline-flex items-center justify-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-xs font-medium text-gray-700 transition-colors hover:bg-gray-50"
                                 >
@@ -180,7 +222,7 @@
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                                     </svg>
                                     Comprobante
-                                </Link>
+                                </a>
                             </template>
 
                             <template v-else>
@@ -193,7 +235,7 @@
                                 <!-- Propuesta rechazada: se corrige desde la pantalla del evento,
                                      donde vive el formulario de reenvío. -->
                                 <Link
-                                    v-if="inscripcion.propuesta_data?.estado === 'rechazado' && inscripcion.propuesta_data?.evento?.id"
+                                    v-if="inscripcion.propuesta_data?.estado === 'rechazado' && inscripcion.propuesta_data.evento?.estado_dinamico === 'activo'"
                                     :href="route('eventos.show', inscripcion.propuesta_data.evento.id)"
                                     class="inline-flex items-center justify-center gap-1.5 rounded-lg bg-violet-600 px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-violet-700"
                                 >
@@ -218,30 +260,13 @@
                     </div>
                 </article>
 
-                <!-- Paginación -->
-                <div v-if="inscripciones.prev_page_url || inscripciones.next_page_url" class="flex items-center justify-between pt-2">
-                    <Link
-                        v-if="inscripciones.prev_page_url"
-                        :href="inscripciones.prev_page_url"
-                        class="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-                    >
-                        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
-                        </svg>
-                        Anteriores
-                    </Link>
-                    <span v-else></span>
-                    <Link
-                        v-if="inscripciones.next_page_url"
-                        :href="inscripciones.next_page_url"
-                        class="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-                    >
-                        Siguientes
-                        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
-                        </svg>
-                    </Link>
-                </div>
+                <PaginadorLocal
+                    v-model="pagina"
+                    :total="filteredInscripciones.length"
+                    :por-pagina="INSCRIPCIONES_POR_PAGINA"
+                    etiqueta="inscripciones"
+                    class="rounded-xl border border-gray-200 bg-white px-3 py-2 shadow-sm sm:px-5"
+                />
             </div>
 
             <!-- Sin resultados -->
@@ -256,7 +281,7 @@
                 </h3>
                 <p class="mx-auto mt-1 max-w-md text-sm text-gray-500">
                     {{ hayFiltros
-                        ? 'Prueba con otro estado o tipo de participación.'
+                        ? 'Prueba con otro término de búsqueda, estado o tipo de participación.'
                         : 'Cuando inscribas un proyecto a un evento o presentes una propuesta, aparecerá aquí con su estado.' }}
                 </p>
                 <div class="mt-4 flex flex-wrap justify-center gap-2">
@@ -279,8 +304,9 @@
         </div>
 
         <!-- Modal para ver detalle de propuesta -->
-        <div v-if="showModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50" @click="cerrarModal">
-            <div class="relative top-20 mx-auto p-5 border w-11/12 md:w-3/4 lg:w-1/2 shadow-lg rounded-xl bg-white" @click.stop>
+        <Teleport to="body">
+        <div v-if="showModal" class="fixed inset-0 z-50 overflow-y-auto bg-gray-600 bg-opacity-50 px-3 py-6 sm:py-12" role="dialog" aria-modal="true" @click="cerrarModal">
+            <div class="relative mx-auto w-full max-w-2xl rounded-xl border bg-white p-4 shadow-lg sm:p-5" @click.stop>
                 <div class="mt-3">
                     <!-- Header del modal -->
                     <div class="flex items-center justify-between pb-4 border-b">
@@ -325,16 +351,15 @@
                             </div>
 
                             <!-- Jurado asignado -->
-                            <div class="mb-6" v-if="propuestaSeleccionada.evaluador">
+                            <div class="mb-6" v-if="propuestaSeleccionada.evaluadores?.length">
                                 <div class="bg-blue-50 p-4 rounded-lg border border-blue-200">
                                     <div class="flex items-center mb-2">
                                         <svg class="w-5 h-5 text-blue-600 mr-2" fill="currentColor" viewBox="0 0 20 20">
                                             <path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd" />
                                         </svg>
-                                        <span class="text-sm font-bold text-gray-600 uppercase tracking-wide">JURADO ASIGNADO</span>
+                                        <span class="text-sm font-bold text-gray-600 uppercase tracking-wide">Evaluadores asignados</span>
                                     </div>
-                                    <p class="text-lg font-bold text-gray-900">{{ propuestaSeleccionada.evaluador.name }}</p>
-                                    <p class="text-sm text-gray-600">{{ propuestaSeleccionada.evaluador.email }}</p>
+                                    <p v-for="ev in propuestaSeleccionada.evaluadores" :key="ev.id" class="break-words font-semibold text-gray-900">{{ ev.name }}</p>
                                 </div>
                             </div>
 
@@ -387,7 +412,7 @@
                                     </svg>
                                 </div>
                                 <div class="ml-4">
-                                    <h3 class="text-xl font-bold text-red-800">No Aceptada</h3>
+                                    <h3 class="text-xl font-bold text-red-800">Rechazada</h3>
                                     <p class="text-red-700 font-medium">Tu propuesta no fue aprobada</p>
                                 </div>
                             </div>
@@ -397,12 +422,14 @@
                                     <svg class="w-5 h-5 text-orange-500 mr-2" fill="currentColor" viewBox="0 0 20 20">
                                         <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
                                     </svg>
-                                    <span class="text-sm font-bold text-gray-600 uppercase tracking-wide">OBSERVACIONES DEL EVALUADOR</span>
+                                    <span class="text-sm font-bold text-gray-600 uppercase tracking-wide">
+                                        {{ propuestaSeleccionada.rechazo_por_plazo ? 'Rechazo automático por límite de tiempo' : 'Motivo del rechazo' }}
+                                    </span>
                                 </div>
                                 <p class="text-gray-700 whitespace-pre-line leading-relaxed">{{ propuestaSeleccionada.motivo_rechazo }}</p>
                             </div>
 
-                            <div class="bg-blue-50 p-4 rounded-lg border border-blue-200">
+                            <div v-if="!propuestaSeleccionada.rechazo_por_plazo" class="bg-blue-50 p-4 rounded-lg border border-blue-200">
                                 <div class="flex items-start">
                                     <svg class="w-5 h-5 text-blue-500 mr-2 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
                                         <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
@@ -456,20 +483,24 @@
                 </div>
             </div>
         </div>
+        </Teleport>
     </AppLayout>
 </template>
 
 <script setup>
 import AppLayout from '@/Layouts/AppLayout.vue';
-import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { ref, computed, watch } from 'vue';
+import PaginadorLocal from '@/Components/PaginadorLocal.vue';
+import { Link, usePage } from '@inertiajs/vue3';
+import { ref, computed } from 'vue';
+import { normalizarBusqueda } from '@/utils/busqueda';
+import { usePaginacionLocal } from '@/utils/paginacionLocal';
+import { formatearTarifa } from '@/utils/tarifasEvento';
 
 const props = defineProps({
     inscripciones: Object,
-    propuestasEventosAprobadas: Array, // NUEVO
-    propuestasPendientesRechazadas: Array, // NUEVO
+    propuestasEventosAprobadas: Array,
+    propuestasPendientesRechazadas: Array,
     resumen: Object,
-    semilleros: Array,
     estados: Array,
     tipos: Array,
     filtros: Object,
@@ -477,96 +508,68 @@ const props = defineProps({
 
 const page = usePage();
 
-// Variables reactivas para filtros
+const estadoListado = (estado) => estado === 'Aprobado' ? 'Aceptado' : estado;
 const search = ref(props.filtros?.buscar || '');
-const selectedEstado = ref(props.filtros?.estado || '');
+const selectedEstado = ref(estadoListado(props.filtros?.estado || ''));
 const selectedTipo = ref(props.filtros?.tipo || '');
 
-// Combinar inscripciones tradicionales con todas las propuestas de eventos
 const allInscripciones = computed(() => {
-    const inscripcionesTradicionales = props.inscripciones?.data || [];
-    const propuestasAprobadas = props.propuestasEventosAprobadas || [];
-    const propuestasPendientesRechazadas = props.propuestasPendientesRechazadas || [];
+    const tradicionales = props.inscripciones?.data ?? [];
+    const propuestas = [
+        ...(props.propuestasEventosAprobadas ?? []),
+        ...(props.propuestasPendientesRechazadas ?? []),
+    ].map((propuesta) => {
+        const estado = { pendiente: 'En revisión', rechazado: 'Rechazado' }[propuesta.estado] ?? 'Aceptado';
 
-    // Convertir propuestas aprobadas al formato de la tabla
-    const propuestasAprobadasFormateadas = propuestasAprobadas.map(propuesta => ({
-        id: `propuesta_aprobada_${propuesta.id}`,
-        tipo_inscripcion: 'propuesta_evento',
-        proyecto: {
-            titulo: propuesta.titulo_proyecto
-        },
-        codigo_inscripcion: `PE-${propuesta.id}`,
-        tipo: 'Proyecto de Evento',
-        estado: 'Aprobado',
-        created_at: propuesta.created_at,
-        // Datos específicos de la propuesta
-        propuesta_data: {
+        return {
+            id: `propuesta_${propuesta.id}`,
+            tipo_inscripcion: 'propuesta_evento',
+            proyecto: { titulo: propuesta.titulo_proyecto },
             evento: propuesta.evento,
-            aula: propuesta.aula,
-            horario: propuesta.horario,
-            programacion: propuesta.programacion,
-            participantes: propuesta.participantes,
-            archivo_proyecto: propuesta.archivo_proyecto,
-            revisor: propuesta.revisor,
-            evaluador: propuesta.evaluador,
-            fecha_revision: propuesta.fecha_revision,
-            estado: 'aprobado'
-        }
-    }));
+            codigo_inscripcion: `PE-${propuesta.id}`,
+            tipo: 'Proyecto de Evento',
+            estado,
+            created_at: propuesta.created_at,
+            propuesta_data: {
+                ...propuesta,
+                estado: estado === 'Aceptado' ? 'aprobado' : propuesta.estado,
+                evaluadores: [propuesta.evaluador, propuesta.segundo_evaluador].filter(Boolean),
+            },
+        };
+    });
 
-    // Convertir propuestas pendientes y rechazadas al formato de la tabla
-    const propuestasPendientesRechazadasFormateadas = propuestasPendientesRechazadas.map(propuesta => ({
-        id: `propuesta_${propuesta.estado}_${propuesta.id}`,
-        tipo_inscripcion: 'propuesta_evento',
-        proyecto: {
-            titulo: propuesta.titulo_proyecto
-        },
-        codigo_inscripcion: `PE-${propuesta.id}`,
-        tipo: 'Proyecto de Evento',
-        estado: propuesta.estado === 'pendiente' ? 'En revisión' : 'Rechazado',
-        created_at: propuesta.created_at,
-        // Datos específicos de la propuesta
-        propuesta_data: {
-            evento: propuesta.evento,
-            aula: propuesta.aula,
-            horario: propuesta.horario,
-            programacion: propuesta.programacion,
-            participantes: propuesta.participantes,
-            archivo_proyecto: propuesta.archivo_proyecto,
-            revisor: propuesta.revisor,
-            fecha_revision: propuesta.fecha_revision,
-            estado: propuesta.estado,
-            motivo_rechazo: propuesta.motivo_rechazo,
-            intentos_envio: propuesta.intentos_envio,
-        }
-    }));
-
-    // Combinar y ordenar por fecha
-    return [...inscripcionesTradicionales, ...propuestasAprobadasFormateadas, ...propuestasPendientesRechazadasFormateadas]
+    return [...tradicionales, ...propuestas]
         .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 });
 
-// Usar los datos combinados
 const filteredInscripciones = computed(() => {
-    return allInscripciones.value;
+    const termino = normalizarBusqueda(search.value);
+    const tipo = normalizarBusqueda(selectedTipo.value);
+
+    return allInscripciones.value
+        .filter((inscripcion) => !selectedEstado.value || estadoListado(inscripcion.estado) === selectedEstado.value)
+        .filter((inscripcion) => !tipo || normalizarBusqueda(inscripcion.tipo) === tipo)
+        .filter((inscripcion) => !termino || [
+            inscripcion.proyecto?.titulo, inscripcion.evento?.titulo, inscripcion.codigo_inscripcion,
+            inscripcion.proyecto?.codigo, inscripcion.proyecto?.autor?.name, inscripcion.proyecto?.autor?.email,
+        ].some((valor) => normalizarBusqueda(valor).includes(termino)));
 });
 
-// Aplicar filtros con debounce
-let searchTimeout;
-watch([search, selectedEstado, selectedTipo], () => {
-    clearTimeout(searchTimeout);
-    searchTimeout = setTimeout(() => {
-        const filtros = {};
-        if (search.value) filtros.buscar = search.value;
-        if (selectedEstado.value) filtros.estado = selectedEstado.value;
-        if (selectedTipo.value) filtros.tipo = selectedTipo.value;
+const INSCRIPCIONES_POR_PAGINA = 10;
+const { pagina, elementos: inscripcionesPagina, inicioLista } = usePaginacionLocal(
+    filteredInscripciones, INSCRIPCIONES_POR_PAGINA, [search, selectedEstado, selectedTipo],
+);
 
-        router.get(route('mis-inscripciones'), filtros, {
-            preserveState: true,
-            preserveScroll: true
-        });
-    }, 500);
-}, { deep: true });
+const estadoTexto = (estado) => ({
+    Aceptado: 'Aprobada',
+    Rechazado: 'Rechazada',
+}[estadoListado(estado)] ?? estado);
+
+const motivoRechazoTexto = (propuesta) => {
+    if (propuesta.estado === 'pendiente') return 'Motivo del rechazo anterior';
+    if (propuesta.rechazo_por_plazo) return 'Rechazada por límite de tiempo';
+    return 'Motivo del rechazo';
+};
 
 const estadoClase = (estado) => ({
     'Inscrito': 'bg-blue-50 text-blue-700',
@@ -630,12 +633,12 @@ const tarjetas = computed(() => {
             icono: 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z',
         },
         {
-            etiqueta: 'Aceptadas', valor: r.aceptadas, estado: 'Aceptado',
+            etiqueta: 'Aprobadas', valor: r.aceptadas, estado: 'Aceptado',
             fondo: 'bg-emerald-50', color: 'text-emerald-600',
             icono: 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z',
         },
         {
-            etiqueta: 'No aceptadas', valor: r.rechazadas, estado: 'Rechazado',
+            etiqueta: 'Rechazadas', valor: r.rechazadas, estado: 'Rechazado',
             fondo: r.rechazadas > 0 ? 'bg-red-50' : 'bg-gray-100',
             color: r.rechazadas > 0 ? 'text-red-600' : 'text-gray-400',
             icono: 'M6 18L18 6M6 6l12 12',

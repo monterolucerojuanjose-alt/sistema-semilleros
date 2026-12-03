@@ -78,7 +78,7 @@ export function nivelNota(nota) {
 }
 
 /** ¿La nota alcanza el mínimo aprobatorio? */
-export const aprobada = (nota) => esNumero(nota) && Number(nota) >= NOTA_APROBATORIA;
+export const aprobada = (nota, minimo = NOTA_APROBATORIA) => esNumero(nota) && Number(nota) >= Number(minimo ?? NOTA_APROBATORIA);
 
 /**
  * Nota con formato colombiano (coma decimal): 87,5 · 100 · —

@@ -17,6 +17,7 @@ class StoreProyectoRequest extends FormRequest
             'titulo' => 'required|string|max:255',
             'resumen' => 'required|string|min:50',
             'semillero_id' => 'required|exists:semilleros,id',
+            'coautores' => 'prohibited',
         ];
     }
 }

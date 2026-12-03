@@ -3,15 +3,26 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\CatalogoAcademico;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\Permission\Models\Role;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class UserController extends Controller
 {
+    // Todos los usuarios tienen facultad y carrera: así ninguna pantalla que
+    // filtra o agrupa por ellas encuentra usuarios «sin carrera».
+    private const ROLES_CON_FACULTAD = ['Administrador', 'Coordinador', 'Docente/Tutor', 'Estudiante', 'Jurado'];
+
+    private const ROLES_CON_CARRERA = self::ROLES_CON_FACULTAD;
+
     public function __construct()
     {
         // La gestión de usuarios es sólo del administrador, salvo «estudiantes»:
@@ -25,14 +36,15 @@ class UserController extends Controller
      */
     public function index(Request $request): Response
     {
-        $query = User::with('roles');
+        $query = User::visiblesEnGestion()->with('roles');
 
         // Filtro por búsqueda
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%");
+                  ->orWhere('email', 'like', "%{$search}%")
+                  ->orWhere('programa', 'like', "%{$search}%");
             });
         }
 
@@ -42,8 +54,19 @@ class UserController extends Controller
         }
 
         // Filtro por estado
-        if ($request->filled('estado')) {
+        if ($request->input('estado') === 'pendiente') {
+            $query->whereNull('email_verified_at');
+        } elseif ($request->filled('estado')) {
+            $query->whereNotNull('email_verified_at');
             $query->where('estado', $request->estado);
+        }
+
+        // Filtros por facultad y por carrera (programa) — corrección 2.
+        if ($request->filled('facultad')) {
+            $query->where('facultad', $request->facultad);
+        }
+        if ($request->filled('programa')) {
+            $query->where('programa', $request->programa);
         }
 
         // Ordenar
@@ -54,17 +77,18 @@ class UserController extends Controller
         $users = $query->paginate(15)->withQueryString();
 
         // Estadísticas por rol
-        $roles = Role::all();
+        $roles = \App\Support\RolesDisponibles::modelos();
         $roleStats = [];
         foreach ($roles as $role) {
-            $roleStats[$role->name] = User::role($role->name)->count();
+            $roleStats[$role->name] = User::visiblesEnGestion()->role($role->name)->count();
         }
 
         return Inertia::render('Users/Index', [
             'users' => $users,
             'roles' => $roles,
             'roleStats' => $roleStats,
-            'filters' => $request->only(['search', 'role', 'estado']),
+            'filters' => $request->only(['search', 'role', 'estado', 'facultad', 'programa']),
+            'facultades' => CatalogoAcademico::FACULTADES,
             'auth' => [
                 'user' => auth()->user()->load('roles')
             ]
@@ -76,10 +100,14 @@ class UserController extends Controller
      */
     public function create(): Response
     {
-        $roles = Role::all();
+        $roles = \App\Support\RolesDisponibles::modelos();
 
         return Inertia::render('Users/Create', [
             'roles' => $roles,
+            'facultades' => CatalogoAcademico::FACULTADES,
+            'rolesConFacultad' => self::ROLES_CON_FACULTAD,
+            'rolesConCarrera' => self::ROLES_CON_CARRERA,
+            'dominio' => CatalogoAcademico::DOMINIO_INSTITUCIONAL,
             'auth' => [
                 'user' => auth()->user()->load('roles')
             ]
@@ -91,25 +119,37 @@ class UserController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
-        $request->validate([
+        $this->normalizarCorreo($request);
+        $rol = $request->input('role');
+        $facultad = $request->input('facultad');
+        $datos = $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|string|email|max:255|unique:users',
+            'email' => ['required', 'string', 'email', 'max:255', 'ends_with:' . CatalogoAcademico::DOMINIO_INSTITUCIONAL, Rule::unique(User::class)],
             'password' => 'required|string|min:8|confirmed',
-            'role' => 'required|string|exists:roles,name',
-            'estado' => 'required|in:activo,inactivo',
+            'role' => ['required', 'string', Rule::in(\App\Support\RolesDisponibles::nombres())],
+            ...CatalogoAcademico::reglas(is_string($facultad) ? $facultad : null, obligatorio: true, programaObligatorio: true),
+        ], [
+            'email.ends_with' => 'Ingresa un correo institucional ' . CatalogoAcademico::DOMINIO_INSTITUCIONAL . '.',
+            'facultad.required' => 'Selecciona una facultad.',
+            'programa.required' => 'Selecciona una carrera.',
+            'programa.required_with' => 'Selecciona una carrera de la facultad elegida.',
         ]);
 
-        $user = User::create([
-            'name' => $request->name,
-            'email' => $request->email,
-            'password' => bcrypt($request->password),
-            'estado' => $request->estado,
-        ]);
+        $user = DB::transaction(function () use ($datos) {
+            $user = User::create([
+                'name' => $datos['name'],
+                'email' => $datos['email'],
+                'facultad' => $datos['facultad'] ?? null,
+                'programa' => $datos['programa'] ?? null,
+                'password' => bcrypt($datos['password']),
+                'estado' => 'activo',
+            ]);
+            $user->assignRole($datos['role']);
 
-        $user->assignRole($request->role);
+            return $user;
+        });
 
-        return redirect()->route('users.index')
-            ->with('success', 'Usuario creado exitosamente.');
+        return $this->enviarConfirmacion($user, 'Usuario creado.');
     }
 
     /**
@@ -135,7 +175,8 @@ class UserController extends Controller
                 'semilleros' => $user->semillerosAprobados()->count(),
                 'semillerosComoTutor' => $user->semillerosComoTutor()->count(),
                 'participacionesEventos' => $user->participacionesEventos()->count(),
-                'certificados' => $user->certificados()->count(),
+                // Tabla vigente («certificates»); la antigua ya no se usa al emitir.
+                'certificados' => $user->certificados()->where('estado', 'activo')->count(),
             ],
         ]);
     }
@@ -145,12 +186,14 @@ class UserController extends Controller
      */
     public function edit(User $user): Response
     {
-        $roles = Role::all();
+        $roles = \App\Support\RolesDisponibles::modelos();
         $user->load('roles');
 
         return Inertia::render('Users/Edit', [
             'user' => $user,
             'roles' => $roles,
+            'facultades' => CatalogoAcademico::FACULTADES,
+            'dominio' => CatalogoAcademico::DOMINIO_INSTITUCIONAL,
             'auth' => [
                 'user' => auth()->user()->load('roles')
             ]
@@ -162,24 +205,69 @@ class UserController extends Controller
      */
     public function update(Request $request, User $user): RedirectResponse
     {
-        $request->validate([
+        if ($request->input('email') !== $user->email) {
+            $this->normalizarCorreo($request);
+        }
+
+        $cambioCorreo = $request->input('email') !== $user->email;
+        $facultad = $request->input('facultad');
+        $datos = $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|string|email|max:255|unique:users,email,' . $user->id,
-            'role' => 'required|string|exists:roles,name',
+            'email' => [
+                'required', 'string', 'email', 'max:255',
+                Rule::unique(User::class)->ignore($user),
+                Rule::when($cambioCorreo, ['ends_with:' . CatalogoAcademico::DOMINIO_INSTITUCIONAL]),
+            ],
+            'role' => ['required', 'string', Rule::in(\App\Support\RolesDisponibles::nombres())],
             'estado' => 'required|in:activo,inactivo',
+            ...CatalogoAcademico::reglas(is_string($facultad) ? $facultad : null, obligatorio: true, programaObligatorio: true),
+        ], [
+            'email.ends_with' => 'Ingresa un correo institucional ' . CatalogoAcademico::DOMINIO_INSTITUCIONAL . '.',
+            'facultad.required' => 'Selecciona una facultad.',
+            'programa.required' => 'Selecciona una carrera.',
         ]);
 
-        $user->update([
-            'name' => $request->name,
-            'email' => $request->email,
-            'estado' => $request->estado,
-        ]);
+        DB::transaction(function () use ($datos, $user, $cambioCorreo) {
+            $user->fill(Arr::except($datos, 'role'));
+            if ($cambioCorreo) {
+                $user->email_verified_at = null;
+            }
+            $user->save();
+            $user->syncRoles([$datos['role']]);
+        });
 
-        // Actualizar rol
-        $user->syncRoles([$request->role]);
+        if ($cambioCorreo) {
+            return $this->enviarConfirmacion($user, 'Usuario actualizado.');
+        }
 
         return redirect()->route('users.index')
             ->with('success', 'Usuario actualizado exitosamente.');
+    }
+
+    private function normalizarCorreo(Request $request): void
+    {
+        $correo = $request->input('email');
+        if (is_string($correo)) {
+            $request->merge(['email' => mb_strtolower(trim($correo))]);
+        }
+    }
+
+    private function enviarConfirmacion(User $user, string $mensaje): RedirectResponse
+    {
+        $respuesta = redirect()->route('users.index');
+
+        try {
+            $user->sendEmailVerificationNotification();
+        } catch (TransportExceptionInterface $exception) {
+            report($exception);
+
+            return $respuesta->with(
+                'error',
+                $mensaje . ' No se pudo enviar el correo de confirmación. El usuario puede reenviarlo al iniciar sesión.'
+            );
+        }
+
+        return $respuesta->with('success', $mensaje . ' Se envió el enlace de confirmación a su correo.');
     }
 
     /**
@@ -205,7 +293,7 @@ class UserController extends Controller
     public function assignRole(Request $request, User $user): RedirectResponse
     {
         $request->validate([
-            'role' => 'required|string|exists:roles,name',
+            'role' => ['required', 'string', Rule::in(\App\Support\RolesDisponibles::nombres())],
         ]);
 
         $user->assignRole($request->role);
@@ -220,7 +308,7 @@ class UserController extends Controller
     public function removeRole(Request $request, User $user): RedirectResponse
     {
         $request->validate([
-            'role' => 'required|string|exists:roles,name',
+            'role' => ['required', 'string', Rule::in(\App\Support\RolesDisponibles::nombres())],
         ]);
 
         $user->removeRole($request->role);
@@ -245,7 +333,7 @@ class UserController extends Controller
     public function getRoleStats()
     {
         $stats = [];
-        $roles = Role::all();
+        $roles = \App\Support\RolesDisponibles::modelos();
 
         foreach ($roles as $role) {
             $stats[$role->name] = User::role($role->name)->count();
@@ -287,28 +375,5 @@ class UserController extends Controller
 
         return redirect()->back()
             ->with('success', 'Contraseña actualizada exitosamente.');
-    }
-
-    /**
-     * Mostrar estudiantes para docentes/tutores
-     */
-    public function estudiantes(): Response
-    {
-        $user = auth()->user();
-
-        // Obtener estudiantes de los semilleros donde el usuario es tutor
-        $estudiantes = User::role('Estudiante')
-            ->whereHas('semilleros', function($query) use ($user) {
-                $query->where('tutor_id', $user->id);
-            })
-            ->with(['semilleros' => function($query) use ($user) {
-                $query->where('tutor_id', $user->id);
-            }])
-            ->withCount('proyectos')
-            ->get();
-
-        return Inertia::render('Users/Estudiantes', [
-            'estudiantes' => $estudiantes,
-        ]);
     }
 }

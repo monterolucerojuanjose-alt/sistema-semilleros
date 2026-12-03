@@ -34,6 +34,8 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user() ? $request->user()->load('roles') : null,
             ],
+            // Si está apagado, las pantallas no mencionan a los docentes.
+            'docentesActivos' => \App\Support\RolesDisponibles::docentesActivos(),
             // Mensajes de una sola vez, para confirmar acciones en la interfaz.
             //
             // Los controladores guardan el aviso de éxito como 'success' (34
@@ -49,6 +51,8 @@ class HandleInertiaRequests extends Middleware
                 'error' => fn () => $request->session()->get('error'),
                 'info' => fn () => $request->session()->get('info'),
             ],
+            // Tamaño máximo de los documentos (entregas y retroalimentación).
+            'limiteArchivoMb' => \App\Support\Archivos::MAX_MB,
             // Avisos pendientes, para el distintivo del menú lateral. Se evalúa
             // de forma diferida para no consultarlo en peticiones que no lo usan.
             'notificacionesNoLeidas' => fn () => $request->user()

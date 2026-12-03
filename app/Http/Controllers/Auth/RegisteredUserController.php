@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\CatalogoAcademico;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,7 +38,12 @@ class RegisteredUserController extends Controller
      */
     public function create(): Response
     {
-        return Inertia::render('Auth/Register');
+        return Inertia::render('Auth/Register', [
+            // Facultades y programas para las listas desplegables. Salen del
+            // catálogo central, el mismo que usa la validación de store().
+            'facultades' => CatalogoAcademico::FACULTADES,
+            'dominio' => CatalogoAcademico::DOMINIO_INSTITUCIONAL,
+        ]);
     }
 
     /**
@@ -57,17 +63,36 @@ class RegisteredUserController extends Controller
             // impide dos cuentas con el mismo correo. Van juntas a propósito:
             // sin la conversión a minúsculas, «Juan@x.com» y «juan@x.com»
             // pasarían como correos distintos y se duplicaría la persona.
-            'email' => 'required|string|lowercase|email|max:255|unique:'.User::class,
+            //
+            // «ends_with» (corrección de los jurados): solo pueden registrarse
+            // personas de la institución, es decir, con correo @umariana.edu.co.
+            // Se valida en el servidor; el aviso del formulario es solo ayuda.
+            'email' => [
+                'required', 'string', 'lowercase', 'email', 'max:255',
+                'ends_with:' . CatalogoAcademico::DOMINIO_INSTITUCIONAL,
+                'unique:' . User::class,
+            ],
 
             // «confirmed» exige que coincida con el campo password_confirmation.
             // Password::defaults() aplica la política de contraseñas definida
             // de forma central, para no repetir aquí la longitud mínima.
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
+
+            // Facultad y programa (corrección de los jurados): obligatorios, y
+            // el programa debe pertenecer a la facultad elegida.
+            ...CatalogoAcademico::reglas($request->input('facultad')),
+        ], [
+            'email.ends_with' => 'Solo se pueden registrar correos institucionales (' . CatalogoAcademico::DOMINIO_INSTITUCIONAL . ').',
+            'facultad.required' => 'Selecciona tu facultad.',
+            'facultad.in' => 'La facultad elegida no es válida.',
+            'programa.required' => 'Selecciona tu programa.',
         ]);
 
         $user = User::create([
             'name' => $request->name,
             'email' => $request->email,
+            'facultad' => $request->facultad,
+            'programa' => $request->programa,
 
             // La contraseña nunca se guarda tal cual: Hash::make aplica bcrypt,
             // un cifrado de un solo sentido. Ni siquiera un administrador con
@@ -83,14 +108,17 @@ class RegisteredUserController extends Controller
         Role::findOrCreate('Estudiante');
         $user->assignRole('Estudiante');
 
-        // Dispara el evento de registro, que es lo que provoca el envío del
-        // correo de verificación.
+        // Dispara el evento de registro. Como User implementa MustVerifyEmail,
+        // Laravel escucha este evento y envía el correo de verificación con un
+        // enlace firmado con el vencimiento de la verificación del usuario.
         event(new Registered($user));
 
-        // Inicia la sesión automáticamente, para que el usuario no tenga que
-        // escribir de nuevo las credenciales que acaba de elegir.
+        // Inicia la sesión, pero la cuenta todavía no está verificada: el
+        // middleware «verified» no la deja entrar al sistema hasta que la
+        // persona pulse el enlace del correo. Por eso se la lleva directo a la
+        // pantalla que le pide revisar su bandeja (con opción de reenviar).
         Auth::login($user);
 
-        return redirect(route('dashboard', absolute: false));
+        return redirect(route('verification.notice', absolute: false));
     }
 }

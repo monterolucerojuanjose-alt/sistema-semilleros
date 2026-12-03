@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\DB;
@@ -71,6 +73,26 @@ class Proyecto extends Model
         return $this->belongsTo(User::class, 'autor_id');
     }
 
+    public function coautores(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'proyecto_coautor')->orderBy('users.name')->orderBy('users.id');
+    }
+
+    public function participantesParaEvento(): array
+    {
+        return collect([$this->autor])->concat($this->coautores)
+            ->unique('id')
+            ->map(fn (User $integrante) => [
+                'nombre' => $integrante->name,
+                'email' => $integrante->email,
+                // Programa del registro del usuario: el formato de inscripción
+                // lo toma de aquí y limita el semestre según su duración.
+                'programa' => $integrante->programa,
+            ])
+            ->values()
+            ->all();
+    }
+
     /**
      * Semillero al que pertenece el proyecto.
      *
@@ -89,6 +111,22 @@ class Proyecto extends Model
     public function versiones(): HasMany
     {
         return $this->hasMany(VersionProyecto::class);
+    }
+
+    public function scopePostulablesPor(Builder $query, User $estudiante): Builder
+    {
+        return $query->where('autor_id', $estudiante->getKey())
+            ->whereHas('semillero', fn (Builder $semillero) => $semillero
+                ->activos()
+                ->whereHas('miembrosAprobados', fn (Builder $miembros) => $miembros->whereKey($estudiante->getKey())))
+            ->has('ultimaVersion');
+    }
+
+    public function scopeDelEstudiante(Builder $query, User $estudiante): Builder
+    {
+        return $query->where(fn (Builder $proyectos) => $proyectos
+            ->where('autor_id', $estudiante->getKey())
+            ->orWhereHas('coautores', fn (Builder $coautores) => $coautores->whereKey($estudiante->getKey())));
     }
 
     /**
@@ -195,9 +233,9 @@ class Proyecto extends Model
      *
      * @return HasOne Relación de uno a uno, ordenada de la más nueva a la más antigua.
      */
-    public function ultimaVersion()
+    public function ultimaVersion(): HasOne
     {
-        return $this->hasOne(VersionProyecto::class)->latest();
+        return $this->hasOne(VersionProyecto::class)->ofMany(['created_at' => 'max', 'id' => 'max']);
     }
 
     /**
@@ -288,6 +326,15 @@ class Proyecto extends Model
      * @param  array<string, mixed>  $attributes  Datos del proyecto, sin el código.
      * @return self El proyecto creado, ya con su código asignado.
      */
+    /**
+     * El proyecto que un estudiante tiene en un semillero, como autor o
+     * coautor. Cada estudiante maneja UN proyecto por semillero.
+     */
+    public static function proyectoDelEstudianteEn(User $estudiante, int $semilleroId): ?self
+    {
+        return self::delEstudiante($estudiante)->where('semillero_id', $semilleroId)->first();
+    }
+
     public static function crearConCodigo(array $attributes): self
     {
         return DB::transaction(function () use ($attributes) {

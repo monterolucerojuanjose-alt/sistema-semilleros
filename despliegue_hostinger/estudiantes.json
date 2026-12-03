@@ -1,0 +1,26 @@
+{
+    "rol": "Estudiante",
+    "inscribir_en_semillero": true,
+    "usuarios": [
+        { "nombre": "Daniela Alejandra Erazo Benavides", "email": "daniela.erazo@umariana.edu.co", "facultad": "Ingeniería", "programa": "Ingeniería Ambiental" },
+        { "nombre": "Santiago Andrés Ortega Burbano", "email": "santiago.ortega@umariana.edu.co", "facultad": "Ingeniería", "programa": "Ingeniería Civil" },
+        { "nombre": "María Camila Insuasty Guerrero", "email": "maria.insuasty@umariana.edu.co", "facultad": "Ingeniería", "programa": "Ingeniería de Procesos" },
+        { "nombre": "Juan David Pantoja Rosero", "email": "juan.pantoja@umariana.edu.co", "facultad": "Ingeniería", "programa": "Ingeniería de Sistemas" },
+        { "nombre": "Nicolás Esteban Delgado Bastidas", "email": "nicolas.delgado@umariana.edu.co", "facultad": "Ingeniería", "programa": "Ingeniería Mecatrónica" },
+        { "nombre": "Valeria Sofía Chamorro López", "email": "valeria.chamorro@umariana.edu.co", "facultad": "Ciencias de la Salud", "programa": "Enfermería" },
+        { "nombre": "Laura Marcela Villota Muñoz", "email": "laura.villota@umariana.edu.co", "facultad": "Ciencias de la Salud", "programa": "Terapia Ocupacional" },
+        { "nombre": "Sebastián Camilo Arteaga Ruano", "email": "sebastian.arteaga@umariana.edu.co", "facultad": "Ciencias de la Salud", "programa": "Fisioterapia" },
+        { "nombre": "Isabella Fernanda Narváez Cabrera", "email": "isabella.narvaez@umariana.edu.co", "facultad": "Ciencias de la Salud", "programa": "Nutrición y Dietética" },
+        { "nombre": "Kevin Alexander Jojoa Martínez", "email": "kevin.jojoa@umariana.edu.co", "facultad": "Ciencias de la Salud", "programa": "Tecnología en Regencia de Farmacia" },
+        { "nombre": "Ana Lucía Paz Mora", "email": "ana.paz@umariana.edu.co", "facultad": "Ciencias de la Salud", "programa": "Tecnología en Radiodiagnóstico y Radioterapia" },
+        { "nombre": "Carlos Mauricio Bravo Enríquez", "email": "carlos.bravo@umariana.edu.co", "facultad": "Ciencias Contables, Económicas y Administrativas", "programa": "Mercadeo" },
+        { "nombre": "Paula Andrea Revelo Castillo", "email": "paula.revelo@umariana.edu.co", "facultad": "Ciencias Contables, Económicas y Administrativas", "programa": "Contaduría Pública" },
+        { "nombre": "Mateo Alejandro Cerón Zambrano", "email": "mateo.ceron@umariana.edu.co", "facultad": "Ciencias Contables, Económicas y Administrativas", "programa": "Administración de Negocios Internacionales" },
+        { "nombre": "Gabriela Inés Moncayo Santacruz", "email": "gabriela.moncayo@umariana.edu.co", "facultad": "Humanidades y Ciencias Sociales", "programa": "Derecho" },
+        { "nombre": "Diana Carolina Pasichaná Tulcán", "email": "diana.pasichana@umariana.edu.co", "facultad": "Humanidades y Ciencias Sociales", "programa": "Trabajo Social" },
+        { "nombre": "Felipe Andrés Rosales Eraso", "email": "felipe.rosales@umariana.edu.co", "facultad": "Humanidades y Ciencias Sociales", "programa": "Comunicación Social" },
+        { "nombre": "Natalia Andrea Benavides Ordóñez", "email": "natalia.benavides@umariana.edu.co", "facultad": "Humanidades y Ciencias Sociales", "programa": "Psicología" },
+        { "nombre": "Camila Fernanda Achicanoy Riascos", "email": "camila.achicanoy@umariana.edu.co", "facultad": "Educación", "programa": "Licenciatura en Educación Infantil" },
+        { "nombre": "Andrés Felipe Yépez Portilla", "email": "andres.yepez@umariana.edu.co", "facultad": "Educación", "programa": "Licenciatura en Educación Básica Primaria" }
+    ]
+}

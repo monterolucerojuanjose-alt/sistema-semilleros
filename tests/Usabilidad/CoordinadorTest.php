@@ -7,6 +7,7 @@ use App\Models\EventoParticipante;
 use App\Models\Proyecto;
 use App\Models\Semillero;
 use App\Models\User;
+use App\Support\CatalogosEvento;
 
 /**
  * Rol Coordinador — módulos: Gestión de semilleros, proyectos, eventos
@@ -30,44 +31,59 @@ class CoordinadorTest extends UsabilidadTestCase
         $this->assertArrayHasKey('semilleros', $props, 'HU-10: el listado no entrega semilleros.');
         $this->abrirPagina($coordinador, '/semilleros/create', 'HU-10');
 
-        // Crear, incluyendo cupo y clave de acceso.
+        // Crear (corrección 2): programa obligatorio, tutor de la misma
+        // facultad y estudiantes inscritos desde el mismo formulario.
+        $facultad = $coordinador->facultad;
+        $programa = $coordinador->programa ?: \App\Support\CatalogoAcademico::programasDe($facultad)[0];
+        $coordinador->update(['programa' => $programa]);
+        $tutor->update(['facultad' => $facultad, 'programa' => $programa]);
+        $estudiante = $this->estudianteSinSemillero($facultad, $programa);
+
         $this->actingAs($coordinador)->post('/semilleros', [
             'nombre' => 'Semillero Prueba Usabilidad',
             'descripcion' => 'Semillero creado durante la prueba de usabilidad.',
             'linea_tematica' => 'Pruebas de software',
+            'programa' => $programa,
             'tutor_id' => $tutor->id,
-            'cupo_maximo' => 10,
-            'clave_acceso' => 'clave1234',
+            'estudiantes' => [$estudiante->id],
         ])->assertSessionHasNoErrors();
 
         $semillero = Semillero::where('nombre', 'Semillero Prueba Usabilidad')->first();
         $this->assertNotNull($semillero, 'HU-10: el semillero no quedó creado.');
-        $this->assertSame(10, $semillero->cupo_maximo, 'HU-10: no se guardó el cupo máximo.');
-        $this->assertTrue($semillero->requiere_clave, 'HU-10: no se guardó la clave de acceso.');
-        $this->assertNotSame('clave1234', $semillero->getAttributes()['clave_acceso'], 'HU-10: la clave quedó guardada sin cifrar.');
+        $this->assertSame($facultad, $semillero->facultad, 'HU-10: el semillero no quedó en la facultad del coordinador.');
+        $this->assertTrue(
+            $semillero->miembrosAprobados()->where('users.id', $estudiante->id)->exists(),
+            'HU-10: el estudiante marcado no quedó inscrito.'
+        );
 
         // Consultar la ficha y el formulario de edición.
         $this->abrirPagina($coordinador, "/semilleros/{$semillero->id}", 'HU-10');
         $this->abrirPagina($coordinador, "/semilleros/{$semillero->id}/edit", 'HU-10');
 
-        // Editar: cambiar el nombre y desactivarlo, conservando la clave.
+        // Editar: cambiar el nombre, desactivarlo y cambiar al estudiante (un
+        // semillero no puede quedar sin estudiantes, así que se reemplaza).
+        $reemplazo = $this->estudianteSinSemillero($facultad, $programa);
         $this->actingAs($coordinador)->put("/semilleros/{$semillero->id}", [
             'nombre' => 'Semillero Prueba Editado',
             'descripcion' => $semillero->descripcion,
             'linea_tematica' => $semillero->linea_tematica,
+            'programa' => $programa,
             'tutor_id' => $tutor->id,
             'estado' => 'inactivo',
-            'cupo_maximo' => 15,
-            'clave_acceso' => '',
+            'estudiantes' => [$reemplazo->id],
         ])->assertSessionHasNoErrors();
 
         $semillero->refresh();
         $this->assertSame('Semillero Prueba Editado', $semillero->nombre, 'HU-10: la edición no se guardó.');
         $this->assertSame('inactivo', $semillero->estado, 'HU-10: no se pudo desactivar el semillero.');
-        $this->assertTrue($semillero->requiere_clave, 'HU-10: la edición borró la clave existente.');
+        $this->assertSame([$reemplazo->id], $semillero->miembrosAprobados()->pluck('users.id')->all(), 'HU-10: no se reemplazó al estudiante desmarcado.');
 
-        // Eliminar un semillero sin miembros ni proyectos.
-        $this->actingAs($coordinador)->delete("/semilleros/{$semillero->id}")->assertSessionHasNoErrors();
+        $this->actingAs($coordinador)->delete("/semilleros/{$semillero->id}")->assertForbidden();
+        $this->assertModelExists($semillero);
+
+        // Al eliminarlo desde administración, sus integrantes quedan libres.
+        $this->actingAs($this->usuarioConRol('Administrador'))->delete("/semilleros/{$semillero->id}")->assertSessionHasNoErrors();
+        $this->assertFalse(\Illuminate\Support\Facades\DB::table('semillero_user')->where('user_id', $reemplazo->id)->exists(), 'HU-10: el estudiante no quedó libre.');
         $this->assertNull(Semillero::find($semillero->id), 'HU-10: el semillero no se eliminó.');
     }
 
@@ -110,12 +126,17 @@ class CoordinadorTest extends UsabilidadTestCase
         $this->actingAs($coordinador)->post('/eventos', [
             'titulo' => 'Evento Prueba Usabilidad',
             'descripcion' => 'Evento creado durante la prueba de usabilidad.',
-            'precio' => 0,
+            'modalidades_participacion' => [['modalidad' => CatalogosEvento::MODALIDADES[0]]],
             'fecha_inicio' => now()->addWeek()->format('Y-m-d'),
             'fecha_fin' => now()->addWeeks(2)->format('Y-m-d'),
             'ubicacion' => 'Auditorio principal',
             'cupo_maximo' => 50,
             'estado' => 'activo',
+            'rubrica' => [
+                'nombre' => 'Rúbrica de la ponencia',
+                'descripcion' => 'Califica la propuesta y su presentación.',
+                'criterios' => [['criterio' => 'Claridad y resultados', 'peso' => 100, 'puntaje_maximo' => 5]],
+            ],
         ])->assertSessionHasNoErrors();
 
         $evento = Evento::where('titulo', 'Evento Prueba Usabilidad')->first();
@@ -158,6 +179,7 @@ class CoordinadorTest extends UsabilidadTestCase
     {
         $coordinador = $this->coordinador();
         $jurado = $this->usuarioConRol('Jurado');
+        $jurado->update(['facultad' => 'Ingeniería', 'programa' => 'Ingeniería de Sistemas']);
         $estudiante = $this->usuarioConRol('Estudiante');
 
         $evento = Evento::first();
@@ -167,21 +189,21 @@ class CoordinadorTest extends UsabilidadTestCase
         $propuesta = EventoParticipante::create([
             'evento_id' => $evento->id,
             'user_id' => $estudiante->id,
-            'carrera' => 'Ingeniería de Sistemas',
+            'carrera' => 'Ingenieria de Sistemas',
             'titulo_proyecto' => 'Propuesta Prueba Usabilidad',
             'descripcion_proyecto' => 'Propuesta presentada durante la prueba de usabilidad.',
             'estado' => 'pendiente',
         ]);
 
         // La bandeja de propuestas pendientes debe mostrarla.
-        $this->abrirPagina($coordinador, '/propuestas/pendientes', 'HU-16');
+        $this->abrirPagina($coordinador, '/propuestas', 'HU-16');
         $this->abrirPagina($coordinador, "/propuestas/{$propuesta->id}", 'HU-16');
 
         // Aprobar la propuesta asignándole jurado, aula y horario.
         $this->actingAs($coordinador)->post("/propuestas/{$propuesta->id}/aprobar", [
             'programacion' => 'Ponencia de 20 minutos',
             'aula' => 'Aula 301',
-            'horario' => '10:00 - 10:20',
+            'horario' => '10:00',
             'evaluador_id' => $jurado->id,
         ])->assertSessionHasNoErrors();
 
@@ -210,7 +232,7 @@ class CoordinadorTest extends UsabilidadTestCase
         $otra = EventoParticipante::create([
             'evento_id' => $evento->id,
             'user_id' => $otroEstudiante->id,
-            'carrera' => 'Ingeniería de Sistemas',
+            'carrera' => 'Ingenieria de Sistemas',
             'titulo_proyecto' => 'Segunda propuesta de prueba',
             'descripcion_proyecto' => 'Sin evaluador.',
             'estado' => 'pendiente',

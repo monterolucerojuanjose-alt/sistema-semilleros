@@ -72,6 +72,7 @@ class Evaluacion extends Model
         'jurado_id',
         'rubrica_id',
         'observaciones',
+        'retroalimentacion_evento',
         'nota_final',
         'estado',
     ];
@@ -87,6 +88,7 @@ class Evaluacion extends Model
      */
     protected $casts = [
         'nota_final' => 'decimal:2',
+        'retroalimentacion_evento' => 'array',
     ];
 
     /**

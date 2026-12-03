@@ -1,5 +1,7 @@
 # ANEXO DE ARQUITECTURA DEL SISTEMA
 
+Este anexo documenta la arquitectura de una versión anterior. La descripción de la versión instalada está en el [mapa técnico vigente](MAPA_TECNICO.md).
+
 ## 1. Objetivo del anexo
 
 Este documento resume la arquitectura real del sistema "SEMILLEROS" y presenta evidencia tecnica verificable para sustentarla dentro de una tesis. La verificacion tecnica se realizo el **30 de marzo de 2026** sobre el codigo fuente y mediante comandos ejecutados dentro del proyecto.

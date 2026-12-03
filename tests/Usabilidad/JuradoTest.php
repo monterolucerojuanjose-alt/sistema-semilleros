@@ -27,6 +27,7 @@ class JuradoTest extends UsabilidadTestCase
     {
         $evento = Evento::first();
         $this->assertNotNull($evento, 'No hay eventos en los datos de prueba.');
+        $evento->update(['estado' => 'activo', 'fecha_inicio' => now()->subHour(), 'fecha_fin' => now()->addHour()]);
 
         $estudiante = User::whereHas('roles', fn ($q) => $q->where('name', 'Estudiante'))
             ->whereDoesntHave('participacionesEventos', fn ($q) => $q->where('evento_id', $evento->id))
@@ -68,83 +69,33 @@ class JuradoTest extends UsabilidadTestCase
         // Pantalla «Mis Evaluaciones»: el historial de notas ya puestas.
         $this->abrirPagina($jurado, '/evaluaciones', 'HU-22');
 
-        // Proyectos asignados por rúbrica.
-        $this->abrirPagina($jurado, '/evaluaciones/proyectos-asignados', 'HU-22');
+        // La pantalla vieja con TODOS los proyectos aprobados ya no existe:
+        // lleva a «Evaluar proyectos», que solo tiene lo asignado.
+        $this->actingAs($jurado)->get('/evaluaciones/proyectos-asignados')->assertRedirect('/mis-proyectos-evaluar');
 
         // El formulario de evaluación de la propuesta debe abrir.
         $this->abrirPagina($jurado, "/proyectos/{$propuesta->id}/evaluar", 'HU-22');
     }
 
-    /** HU-23 y HU-24. Evaluar mediante rúbrica y registrar la evaluación en el sistema. */
-    public function test_hu23_hu24_evaluar_con_rubrica_y_registrar(): void
+    /**
+     * HU-23. El jurado solo califica lo que se le asigna: no puede abrir ni
+     * enviar la calificación de un proyecto de semillero que no le asignaron.
+     * (La calificación con rúbrica de lo asignado la cubre la prueba siguiente.)
+     */
+    public function test_hu23_solo_califica_lo_asignado(): void
     {
         $jurado = $this->jurado();
+        $rubrica = Rubrica::with('criterios')->whereHas('criterios')->firstOrFail();
+        $proyecto = Proyecto::whereDoesntHave('evaluaciones', fn ($q) => $q->where('jurado_id', $jurado->id))->firstOrFail();
 
-        $rubrica = Rubrica::with('criterios')->whereHas('criterios')->first();
-        $this->assertNotNull($rubrica, 'HU-23: no hay rúbricas con criterios en los datos de prueba.');
-
-        // Un proyecto que este jurado todavía no haya evaluado.
-        $proyecto = Proyecto::whereDoesntHave('evaluaciones', fn ($q) => $q->where('jurado_id', $jurado->id))->first();
-        $this->assertNotNull($proyecto, 'HU-23: no hay proyectos pendientes para este jurado.');
-
-        // El jurado consulta la rúbrica antes de calificar.
-        $this->abrirPagina($jurado, "/rubricas/{$rubrica->id}", 'HU-23');
-        $this->abrirPagina($jurado, '/rubricas', 'HU-23');
-
-        // Abre el formulario de calificación con el proyecto y la rúbrica.
-        $this->abrirPagina(
-            $jurado,
-            "/evaluaciones/create?proyecto_id={$proyecto->id}&rubrica_id={$rubrica->id}",
-            'HU-23'
-        );
-
-        // Sin indicar proyecto y rúbrica debe avisar, no romperse.
-        $this->actingAs($jurado)->get('/evaluaciones/create')
-            ->assertRedirect(route('evaluaciones.proyectos-asignados'));
-
-        // Califica cada criterio con su puntaje máximo.
-        $puntajes = $rubrica->criterios
-            ->mapWithKeys(fn ($c) => [$c->id => $c->puntaje_maximo])
-            ->all();
-
-        $this->actingAs($jurado)->post('/evaluaciones', [
+        $this->actingAs($jurado)->get('/rubricas')->assertForbidden();
+        $this->get("/evaluaciones/create?proyecto_id={$proyecto->id}&rubrica_id={$rubrica->id}")->assertRedirect('/mis-proyectos-evaluar');
+        $this->post('/evaluaciones', [
             'proyecto_id' => $proyecto->id,
             'rubrica_id' => $rubrica->id,
-            'observaciones' => 'Evaluación registrada durante la prueba de usabilidad.',
-            'puntajes' => $puntajes,
-        ])->assertSessionHasNoErrors();
-
-        // HU-24: la evaluación queda almacenada oficialmente.
-        $evaluacion = Evaluacion::where('proyecto_id', $proyecto->id)
-            ->where('jurado_id', $jurado->id)
-            ->first();
-
-        $this->assertNotNull($evaluacion, 'HU-24: la evaluación no quedó almacenada.');
-        $this->assertSame('Evaluado', $evaluacion->estado, 'HU-24: la evaluación no quedó marcada como evaluada.');
-        $this->assertCount(
-            $rubrica->criterios->count(),
-            $evaluacion->detalleEvaluaciones,
-            'HU-24: no se guardó el puntaje de todos los criterios.'
-        );
-
-        // La nota debe quedar dentro de la escala institucional 0.0 – 100.0.
-        $nota = (float) $evaluacion->nota_final;
-        $this->assertGreaterThanOrEqual(0, $nota, 'HU-24: la nota quedó por debajo de 0.');
-        $this->assertLessThanOrEqual(100, $nota, "HU-24: la nota {$nota} supera el máximo de 100.");
-
-        // Con todos los criterios al máximo la nota debe ser 100.0.
-        $this->assertEqualsWithDelta(100.0, $nota, 0.01, 'HU-24: puntaje perfecto no produjo una nota de 100.0.');
-
-        // Y puede consultarla.
-        $this->abrirPagina($jurado, "/evaluaciones/{$evaluacion->id}", 'HU-24');
-
-        // No debe poder evaluar dos veces el mismo proyecto.
-        $this->actingAs($jurado)->post('/evaluaciones', [
-            'proyecto_id' => $proyecto->id,
-            'rubrica_id' => $rubrica->id,
-            'observaciones' => 'Intento duplicado.',
-            'puntajes' => $puntajes,
-        ])->assertSessionHasErrors('proyecto');
+            'puntajes' => $rubrica->criterios->mapWithKeys(fn ($c) => [$c->id => $c->puntaje_maximo])->all(),
+        ])->assertForbidden();
+        $this->assertFalse(Evaluacion::where('proyecto_id', $proyecto->id)->where('jurado_id', $jurado->id)->exists());
     }
 
     /**

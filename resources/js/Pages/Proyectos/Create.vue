@@ -52,23 +52,16 @@
                                 Primero debes pertenecer a un semillero
                             </h2>
 
-                            <p v-if="solicitudPendiente" class="mt-2 text-sm text-amber-800">
-                                Ya enviaste una solicitud y está <strong>pendiente de aprobación</strong>.
-                                En cuanto el coordinador o el tutor la acepte, podrás registrar tus proyectos aquí.
-                                Te avisaremos con una notificación.
-                            </p>
-                            <p v-else class="mt-2 text-sm text-amber-800">
-                                Los proyectos de investigación se registran dentro de un semillero.
-                                Solicita unirte a uno y, cuando aprueben tu solicitud, podrás crear tu proyecto.
+                            <p class="mt-2 text-sm text-amber-800">
+                                Para registrar un proyecto, el coordinador debe inscribirte en un semillero activo.
                             </p>
 
                             <div class="mt-4 flex flex-wrap gap-2">
                                 <Link
-                                    v-if="!solicitudPendiente"
                                     :href="route('semilleros.index')"
                                     class="inline-flex items-center gap-2 rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-amber-700"
                                 >
-                                    Ver semilleros disponibles
+                                    Ver mis semilleros
                                 </Link>
                                 <Link
                                     :href="route('proyectos.index')"
@@ -203,22 +196,17 @@ const props = defineProps({
     semilleros: Array,
     auth: Object,
     error: String,
-    // El estudiante sólo puede registrar proyectos si su solicitud a algún
-    // semillero ya fue aprobada.
     puedeCrear: {
         type: Boolean,
         default: true,
     },
-    solicitudPendiente: {
-        type: Boolean,
-        default: false,
-    },
+    semilleroInicial: { type: Number, default: null },
 });
 
 const form = useForm({
     titulo: '',
     resumen: '',
-    semillero_id: '',
+    semillero_id: props.semilleroInicial ?? '',
 });
 
 const submit = () => {

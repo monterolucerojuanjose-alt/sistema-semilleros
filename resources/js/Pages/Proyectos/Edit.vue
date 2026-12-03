@@ -60,7 +60,7 @@
                                 <div class="flex justify-between items-center mt-1">
                                     <p v-if="errors.resumen" class="text-sm text-red-600">{{ errors.resumen }}</p>
                                     <p class="text-sm text-gray-500">
-                                        {{ form.resumen.length }}/500 caracteres
+                                        {{ form.resumen.length }} caracteres · mínimo 50
                                     </p>
                                 </div>
                             </div>
@@ -121,6 +121,24 @@
                         </div>
                     </form>
                 </div>
+
+                <section v-if="puedeAsignarCoautores" aria-labelledby="titulo-equipo"
+                    class="mt-5 space-y-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
+                    <div>
+                        <h2 id="titulo-equipo" class="text-lg font-semibold text-gray-900">Equipo del proyecto</h2>
+                        <p class="mt-1 text-sm text-gray-600">Autor · {{ proyecto.autor?.name || 'Sin autor' }}</p>
+                    </div>
+                    <form class="space-y-4" @submit.prevent="guardarCoautores">
+                        <SelectorCoautoresProyecto v-model="equipo.coautores" :opciones="coautoresDisponibles"
+                            :error="equipo.errors.coautores || Object.entries(equipo.errors).find(([campo]) => campo.startsWith('coautores.'))?.[1]" />
+                        <div class="flex justify-end">
+                            <button type="submit" :disabled="equipo.processing"
+                                class="min-h-11 w-full rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50 sm:w-auto">
+                                {{ equipo.processing ? 'Guardando…' : 'Guardar coautores' }}
+                            </button>
+                        </div>
+                    </form>
+                </section>
             </div>
         </div>
     </AppLayout>
@@ -128,11 +146,14 @@
 
 <script setup>
 import AppLayout from '@/Layouts/AppLayout.vue';
+import SelectorCoautoresProyecto from '@/Components/SelectorCoautoresProyecto.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
 const props = defineProps({
     proyecto: Object,
+    puedeAsignarCoautores: Boolean,
+    coautoresDisponibles: { type: Array, default: () => [] },
     auth: Object,
 });
 
@@ -146,6 +167,8 @@ const submit = () => {
 };
 
 const errors = computed(() => form.errors);
+const equipo = useForm({ coautores: (props.proyecto.coautores ?? []).map(({ id }) => id) });
+const guardarCoautores = () => equipo.put(route('proyectos.equipo.update', props.proyecto.id), { preserveScroll: 'errors' });
 </script>
 
 

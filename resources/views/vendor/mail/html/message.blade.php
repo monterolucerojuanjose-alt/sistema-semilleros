@@ -1,15 +1,15 @@
 <x-mail::layout>
-{{-- Header --}}
+{{-- Encabezado: logo de la Universidad Mariana + nombre del sistema --}}
 <x-slot:header>
 <x-mail::header :url="config('app.url')">
-{{ config('app.name') }}
+Sistema de Semilleros de Investigación
 </x-mail::header>
 </x-slot:header>
 
-{{-- Body --}}
+{{-- Cuerpo --}}
 {!! $slot !!}
 
-{{-- Subcopy --}}
+{{-- Subcopia («si el botón no funciona…») --}}
 @isset($subcopy)
 <x-slot:subcopy>
 <x-mail::subcopy>
@@ -18,10 +18,10 @@
 </x-slot:subcopy>
 @endisset
 
-{{-- Footer --}}
+{{-- Pie: sello de acreditación y datos de la universidad --}}
 <x-slot:footer>
 <x-mail::footer>
-© {{ date('Y') }} {{ config('app.name') }}. {{ __('All rights reserved.') }}
+© {{ date('Y') }} Universidad Mariana. {{ __('All rights reserved.') }}
 </x-mail::footer>
 </x-slot:footer>
 </x-mail::layout>

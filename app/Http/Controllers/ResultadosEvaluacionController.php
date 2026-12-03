@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use App\Models\EventoParticipante;
 use App\Models\Evento;
 use App\Models\User;
+use App\Support\CatalogoAcademico;
 use Inertia\Inertia;
 
 class ResultadosEvaluacionController extends Controller
@@ -25,6 +27,9 @@ class ResultadosEvaluacionController extends Controller
         // Filtros
         $search = $request->get('search', '');
         $eventoId = $request->get('evento_id', '');
+        $facultad = array_key_exists((string) $request->get('facultad'), CatalogoAcademico::FACULTADES) ? $request->get('facultad') : '';
+        $programa = in_array($request->get('programa'), CatalogoAcademico::programasDe($facultad ?: null) ?: array_merge(...array_values(CatalogoAcademico::FACULTADES)), true)
+            ? $request->get('programa') : '';
         $estadoEvaluacion = array_key_exists($request->get('estado_evaluacion', ''), self::ESTADOS_EVALUACION)
             ? $request->get('estado_evaluacion')
             : '';
@@ -40,6 +45,9 @@ class ResultadosEvaluacionController extends Controller
         // calculan sobre este mismo universo: antes un tutor veía en la tabla
         // sólo a sus estudiantes, pero los totales de todo el sistema.
         $base = EventoParticipante::query()->whereNotNull('evaluador_id');
+        if ($user->hasRole('Coordinador')) {
+            $base->paraGestion($user);
+        }
 
         if ($userRole === 'Docente/Tutor') {
             // Los docentes sólo ven evaluaciones de sus estudiantes. El vínculo
@@ -50,13 +58,24 @@ class ResultadosEvaluacionController extends Controller
             });
         }
 
-        $query = (clone $base)->with(['evento:id,titulo,fecha_inicio', 'usuario', 'evaluador:id,name']);
+        $query = (clone $base)->with(['evento:id,titulo,fecha_inicio,nota_aprobatoria', 'usuario', 'evaluador:id,name', 'segundoEvaluador:id,name']);
 
+        // Busca por estudiante (nombre, correo, carrera) o por el proyecto.
         if ($search) {
-            $query->whereHas('usuario', function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%");
+            $query->where(function ($q) use ($search) {
+                $q->where('titulo_proyecto', 'like', "%{$search}%")
+                  ->orWhereHas('usuario', fn ($u) => $u->where('name', 'like', "%{$search}%")
+                      ->orWhere('email', 'like', "%{$search}%")
+                      ->orWhere('programa', 'like', "%{$search}%"));
             });
+        }
+
+        if ($facultad) {
+            $query->whereHas('usuario', fn ($u) => $u->where('facultad', $facultad));
+        }
+
+        if ($programa) {
+            $query->delPrograma($programa);
         }
 
         if ($eventoId) {
@@ -77,7 +96,14 @@ class ResultadosEvaluacionController extends Controller
 
         $promedio = (clone $base)->where('estado_evaluacion', 'evaluado')->avg('nota_final');
 
+        // Aprobados según la nota mínima de CADA evento.
+        $aprobados = (clone $base)->where('estado_evaluacion', 'evaluado')
+            ->join('eventos', 'eventos.id', '=', 'evento_participantes.evento_id')
+            ->whereRaw('evento_participantes.nota_final >= COALESCE(eventos.nota_aprobatoria, 60)')
+            ->count();
+
         $estadisticas = [
+            'aprobados' => $aprobados,
             'total_evaluaciones' => (clone $base)->count(),
             'evaluaciones_completadas' => (clone $base)->where('estado_evaluacion', 'evaluado')->count(),
             // «En revisión» también está pendiente: antes sólo se contaba «sin evaluar».
@@ -102,9 +128,12 @@ class ResultadosEvaluacionController extends Controller
             'estadisticas' => $estadisticas,
             'eventos' => $eventos,
             'estadosEvaluacion' => $estadosEvaluacion,
+            'facultades' => CatalogoAcademico::FACULTADES,
             'filters' => [
                 'search' => $search,
                 'evento_id' => $eventoId,
+                'facultad' => $facultad,
+                'programa' => $programa,
                 'estado_evaluacion' => $estadoEvaluacion,
                 'sort_by' => $sortBy,
                 'sort_order' => $sortOrder
@@ -114,14 +143,15 @@ class ResultadosEvaluacionController extends Controller
 
     public function show($id)
     {
+        $user = auth()->user();
         $resultado = EventoParticipante::with([
             'evento',
             'usuario',
-            'evaluador'
-        ])->findOrFail($id);
+            'evaluador',
+            'segundoEvaluador'
+        ])->when($user->hasRole('Coordinador'), fn ($q) => $q->paraGestion($user))->findOrFail($id);
 
         // Verificar permisos
-        $user = auth()->user();
         $userRole = $user->roles->first()->name ?? $user->role;
 
         if ($userRole === 'Docente/Tutor') {
@@ -136,24 +166,37 @@ class ResultadosEvaluacionController extends Controller
             }
         }
 
-        $evaluacion = \App\Models\Evaluacion::where('evento_participante_id', $resultado->id)
-            ->with('jurado:id,name')
-            ->latest('id')
-            ->first();
+        $rubricas = $resultado->desgloseDeEvaluadores();
 
         return Inertia::render('ResultadosEvaluacion/Show', [
             'resultado' => $resultado,
-            // Puntaje por criterio de la rúbrica con la que calificó el jurado.
-            'rubrica' => $evaluacion?->desglosePorCriterio(),
-            'observacionesRubrica' => $evaluacion?->observaciones,
+            'rubrica' => $rubricas->count() === 1 ? $rubricas->first() : null,
+            'rubricas' => $rubricas,
             'archivoUrl' => $resultado->archivo_proyecto ? asset('storage/' . $resultado->archivo_proyecto) : null,
         ]);
     }
 
     public function estadisticasGenerales()
     {
+        $usuario = auth()->user();
+        $limitar = $usuario->hasRole('Coordinador');
+        $propuestas = EventoParticipante::query()->when($limitar, fn ($q) => $q->paraGestion($usuario));
+        $notasIndividuales = \App\Models\Evaluacion::query()
+            ->selectRaw('jurado_id as evaluador_id, nota_final')
+            ->whereNotNull('evento_participante_id')
+            ->where('estado', 'Evaluado')
+            ->whereNotNull('nota_final')
+            ->when($limitar, fn ($q) => $q->whereIn('evento_participante_id', (clone $propuestas)->select('id')));
+        $notasLegadas = (clone $propuestas)
+            ->select('evaluador_id', 'nota_final')
+            ->whereNotNull('evaluador_id')
+            ->whereNotNull('nota_final')
+            ->where('estado_evaluacion', 'evaluado')
+            ->whereDoesntHave('evaluaciones', fn ($q) => $q
+                ->whereColumn('jurado_id', 'evento_participantes.evaluador_id')->where('estado', 'Evaluado'));
+
         $estadisticas = [
-            'por_rol' => EventoParticipante::whereNotNull('evaluador_id')
+            'por_rol' => (clone $propuestas)->whereNotNull('evaluador_id')
                 ->where('estado_evaluacion', 'evaluado')
                 ->join('users', 'evento_participantes.user_id', '=', 'users.id')
                 ->join('model_has_roles', 'users.id', '=', 'model_has_roles.model_id')
@@ -162,7 +205,7 @@ class ResultadosEvaluacionController extends Controller
                 ->groupBy('roles.name')
                 ->get(),
 
-            'por_evento' => EventoParticipante::whereNotNull('evaluador_id')
+            'por_evento' => (clone $propuestas)->whereNotNull('evaluador_id')
                 ->where('estado_evaluacion', 'evaluado')
                 ->join('eventos', 'evento_participantes.evento_id', '=', 'eventos.id')
                 ->selectRaw('eventos.titulo as evento, COUNT(*) as total, AVG(nota_final) as promedio')
@@ -170,10 +213,9 @@ class ResultadosEvaluacionController extends Controller
                 ->orderBy('promedio', 'desc')
                 ->get(),
 
-            'por_evaluador' => EventoParticipante::whereNotNull('evaluador_id')
-                ->where('estado_evaluacion', 'evaluado')
-                ->join('users', 'evento_participantes.evaluador_id', '=', 'users.id')
-                ->selectRaw('users.name as evaluador, COUNT(*) as total, AVG(nota_final) as promedio')
+            'por_evaluador' => DB::query()->fromSub($notasIndividuales->unionAll($notasLegadas), 'notas')
+                ->join('users', 'notas.evaluador_id', '=', 'users.id')
+                ->selectRaw('users.name as evaluador, COUNT(*) as total, AVG(notas.nota_final) as promedio')
                 ->groupBy('users.id', 'users.name')
                 ->orderBy('promedio', 'desc')
                 ->get()

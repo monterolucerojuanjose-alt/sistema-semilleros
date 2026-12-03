@@ -24,6 +24,7 @@ class DocenteTutorTest extends UsabilidadTestCase
                 'descripcion' => 'Semillero creado para la prueba de usabilidad.',
                 'linea_tematica' => 'Pruebas',
                 'tutor_id' => $tutor->id,
+                'facultad' => $tutor->facultad,
                 'estado' => 'activo',
             ]);
 
@@ -48,33 +49,31 @@ class DocenteTutorTest extends UsabilidadTestCase
             'HU-18: el tutor está viendo semilleros que no están a su cargo.'
         );
 
-        $this->abrirPagina($tutor, "/semilleros/{$semillero->id}", 'HU-18');
+        $this->abrirPagina($tutor, "/mis-semilleros/{$semillero->id}", 'HU-18');
     }
 
-    /** HU-20. Revisar una solicitud de ingreso de un estudiante a su semillero. */
-    public function test_hu20_revisar_solicitud_de_ingreso(): void
+    /** HU-20. Gestión de las solicitudes registradas antes de la asignación directa. */
+    public function test_hu20_solo_gestion_puede_resolver_una_solicitud_antigua(): void
     {
         [$tutor, $semillero] = $this->tutorConSemillero();
 
-        // Un estudiante que todavía no pertenece al semillero solicita entrar.
-        $estudiante = User::whereHas('roles', fn ($q) => $q->where('name', 'Estudiante'))
-            ->whereDoesntHave('semilleros', fn ($q) => $q->where('semilleros.id', $semillero->id))
-            ->firstOrFail();
+        // Solicitud registrada antes de la asignación directa por coordinación.
+        $estudiante = $this->estudianteSinSemillero($semillero->facultad);
 
-        $this->actingAs($estudiante)
-            ->post("/semilleros/{$semillero->id}/solicitud")
-            ->assertSessionHasNoErrors();
+        $semillero->usuarios()->attach($estudiante->id, [
+            'rol_en_semillero' => 'estudiante',
+            'estado_solicitud' => 'pendiente',
+            'fecha' => now(),
+        ]);
 
-        // El tutor la ve en su bandeja de solicitudes.
-        $props = $this->abrirPagina($tutor, '/solicitudes', 'HU-20');
-        $solicitudes = collect($props['solicitudes'] ?? []);
-        $this->assertTrue(
-            $solicitudes->contains(fn ($s) => (int) data_get($s, 'user_id') === $estudiante->id),
-            'HU-20: la solicitud del estudiante no aparece en la bandeja del tutor.'
-        );
+        $this->actingAs($tutor)->get('/solicitudes')->assertNotFound();
+        $props = $this->abrirPagina($tutor, "/mis-semilleros/{$semillero->id}", 'HU-20');
+        $this->assertArrayNotHasKey('solicitudes_pendientes', $props['semillero']);
 
-        // Y la aprueba.
         $this->actingAs($tutor)
+            ->put("/semilleros/{$semillero->id}/aprobar/{$estudiante->id}", ['estado' => 'aprobado'])
+            ->assertForbidden();
+        $this->actingAs($this->usuarioConRol('Administrador'))
             ->put("/semilleros/{$semillero->id}/aprobar/{$estudiante->id}", ['estado' => 'aprobado'])
             ->assertSessionHasNoErrors();
 
@@ -87,26 +86,26 @@ class DocenteTutorTest extends UsabilidadTestCase
     /** HU-21. Consultar proyectos y resultados de evaluación de sus estudiantes. */
     public function test_hu21_consultar_proyectos_y_resultados(): void
     {
-        [$tutor] = $this->tutorConSemillero();
+        [$tutor, $semillero] = $this->tutorConSemillero();
 
-        $props = $this->abrirPagina($tutor, '/proyectos', 'HU-21');
-        $this->assertArrayHasKey('proyectos', $props, 'HU-21: el listado no entrega proyectos.');
+        // Los proyectos se consultan dentro de «Mis Semilleros».
+        $this->actingAs($tutor)->get('/proyectos')->assertRedirect('/mis-semilleros');
+        $props = $this->abrirPagina($tutor, "/mis-semilleros/{$semillero->id}", 'HU-21');
+        $this->assertArrayHasKey('proyectos', $props, 'HU-21: el semillero no entrega proyectos.');
 
         // Debe poder consultar los resultados de evaluación para orientar.
         $this->abrirPagina($tutor, '/resultados-evaluacion', 'HU-21');
         $this->abrirPagina($tutor, '/evaluaciones/ranking', 'HU-21');
     }
 
-    /** Un tutor no debe poder cambiar el estado de un proyecto ni entrar a la auditoría. */
+    /** Un tutor no debe entrar a las pantallas de gestión (usuarios, reportes). */
     public function test_el_tutor_no_accede_a_funciones_de_otros_roles(): void
     {
         [$tutor] = $this->tutorConSemillero();
 
-        $respuesta = $this->actingAs($tutor)->get('/auditoria');
-        $this->assertContains(
-            $respuesta->getStatusCode(),
-            [403, 302],
-            'Seguridad: un tutor alcanzó la auditoría.'
-        );
+        foreach (['/users', '/reportes'] as $url) {
+            $respuesta = $this->actingAs($tutor)->get($url);
+            $this->assertContains($respuesta->getStatusCode(), [403, 302], "Seguridad: un tutor alcanzó {$url}.");
+        }
     }
 }

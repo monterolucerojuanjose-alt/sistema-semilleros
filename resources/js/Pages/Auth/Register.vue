@@ -4,14 +4,31 @@ import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
+import SelectorFacultadPrograma from '@/Components/SelectorFacultadPrograma.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
+import { computed } from 'vue';
+
+// Catálogo de facultades y dominio institucional: los envía el backend
+// (RegisteredUserController::create) desde App\Support\CatalogoAcademico.
+const props = defineProps({
+    facultades: { type: Object, default: () => ({}) },
+    dominio: { type: String, default: '@umariana.edu.co' },
+});
 
 const form = useForm({
     name: '',
     email: '',
+    facultad: '',
+    programa: '',
     password: '',
     password_confirmation: '',
 });
+
+// Aviso inmediato mientras se escribe. La validación real la hace el
+// servidor (regla «ends_with»); esto solo ahorra un envío fallido.
+const correoNoInstitucional = computed(
+    () => form.email.includes('@') && !form.email.trim().toLowerCase().endsWith(props.dominio),
+);
 
 const submit = () => {
     form.post(route('register'), {
@@ -114,11 +131,28 @@ const inputClass =
                         v-model="form.email"
                         required
                         autocomplete="username"
-                        placeholder="tu@correo.edu"
+                        :placeholder="'tu.usuario' + dominio"
                     />
                 </div>
+                <p v-if="correoNoInstitucional && !form.errors.email" class="mt-1 text-xs text-amber-700 sm:mt-1.5">
+                    Usa tu correo institucional ({{ dominio }}).
+                </p>
+                <p v-else-if="!form.errors.email" class="mt-1 text-[11px] text-slate-500">
+                    Solo correos institucionales {{ dominio }}. Te enviaremos un enlace para verificarlo.
+                </p>
                 <InputError class="mt-1 text-xs sm:mt-1.5" :message="form.errors.email" />
             </div>
+
+            <!-- Facultad y programa (corrección de los jurados) -->
+            <SelectorFacultadPrograma
+                v-model:facultad="form.facultad"
+                v-model:programa="form.programa"
+                :facultades="facultades"
+                :errores="form.errors"
+                apilado
+                clase-etiqueta="mb-1 block text-xs font-semibold text-slate-700 sm:text-sm"
+                clase-select="mt-0.5 block w-full rounded-lg border-gray-200 bg-white/80 py-2 text-sm shadow-sm ring-1 ring-gray-200/80 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30 disabled:bg-slate-50 disabled:text-slate-400 sm:rounded-xl sm:py-2.5"
+            />
 
             <div class="group">
                 <InputLabel

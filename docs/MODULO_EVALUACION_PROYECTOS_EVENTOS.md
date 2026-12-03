@@ -1,5 +1,7 @@
 # Módulo de evaluación de propuestas de evento
 
+El [mapa técnico vigente](MAPA_TECNICO.md) describe la rúbrica asignada al evento, la ventana de evaluación y el promedio cuando participan dos evaluadores.
+
 Describe cómo se revisan y califican las propuestas que los estudiantes presentan a un evento, desde la inscripción hasta que el estudiante consulta su nota.
 
 ## Flujo

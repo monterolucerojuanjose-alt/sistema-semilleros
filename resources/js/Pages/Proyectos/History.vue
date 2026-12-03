@@ -2,142 +2,93 @@
     <Head :title="`Historial - ${proyecto.titulo}`" />
 
     <AppLayout :auth="auth">
-        <div class="py-6">
-            <div class="mx-auto max-w-7xl sm:px-6 lg:px-8">
-                <div class="mb-8">
-                    <div class="flex items-center justify-between">
-                        <div class="flex items-center">
-                            <Link :href="route('proyectos.show', proyecto.id)" class="mr-4 text-gray-500 hover:text-gray-700">
-                                <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
-                                </svg>
+        <div class="mx-auto max-w-5xl space-y-6 py-6">
+            <header>
+                <Link :href="route('proyectos.show', proyecto.id)" class="mb-3 inline-flex min-h-11 items-center text-sm font-medium text-indigo-700 hover:underline">
+                    ← Volver al proyecto
+                </Link>
+                <h1 class="text-2xl font-bold text-gray-900 sm:text-3xl">Historial de versiones</h1>
+                <p class="mt-1 text-sm text-gray-600 [overflow-wrap:anywhere]">{{ proyecto.titulo }} · {{ proyecto.codigo }}</p>
+            </header>
+
+            <p v-if="feedbackMessage" role="status" class="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{{ feedbackMessage }}</p>
+            <p v-if="errorMessage" role="alert" class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{{ errorMessage }}</p>
+
+            <section aria-label="Entregas del proyecto" class="rounded-xl border border-gray-200 bg-white shadow-sm">
+                <div v-if="versiones.length" class="border-b border-gray-200 p-4 sm:p-6">
+                    <label for="buscar-version" class="mb-2 block text-sm font-medium text-gray-800">Buscar una versión</label>
+                    <div class="flex flex-wrap gap-2">
+                        <input
+                            id="buscar-version"
+                            v-model="busqueda"
+                            type="search"
+                            placeholder="Nombre del archivo, número de versión o fecha"
+                            class="min-h-11 w-full min-w-0 rounded-lg border-gray-300 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:flex-1"
+                        />
+                        <button v-if="busqueda" type="button" @click="busqueda = ''" class="min-h-11 rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                            Limpiar búsqueda
+                        </button>
+                    </div>
+                    <p role="status" class="mt-3 text-sm text-gray-600">{{ resultados.length }} de {{ versiones.length }} {{ versiones.length === 1 ? 'versión' : 'versiones' }}</p>
+                </div>
+
+                <div v-if="resultados.length" class="divide-y divide-gray-200">
+                    <article v-for="{ version, numero, reciente } in resultados" :key="version.id" class="space-y-4 p-4 sm:p-6">
+                        <div class="flex flex-wrap items-start justify-between gap-3">
+                            <div class="min-w-0">
+                                <p class="text-sm text-gray-600">Versión {{ numero }}<template v-if="reciente"> · Más reciente</template></p>
+                                <h2 class="mt-1 font-semibold text-gray-900 [overflow-wrap:anywhere]">{{ version.nombre_archivo }}</h2>
+                            </div>
+                        </div>
+
+                        <p class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-600">
+                            <span>{{ formatDate(version.created_at) }}</span>
+                            <span v-if="version.creador?.name">{{ version.creador.name }}</span>
+                            <span>{{ version.tamaño_archivo }}</span>
+                        </p>
+                        <p v-if="version.comentario" class="whitespace-pre-line break-words text-sm text-gray-700">{{ version.comentario }}</p>
+                        <p v-if="version.observaciones_tutor" class="whitespace-pre-line break-words rounded-lg bg-indigo-50 p-3 text-sm text-indigo-950">
+                            <strong>Observaciones anteriores</strong><br>{{ version.observaciones_tutor }}
+                        </p>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <Link
+                                :href="route('proyectos.show', { proyecto: proyecto.id, version: version.id })"
+                                class="inline-flex min-h-11 items-center rounded-lg bg-indigo-50 px-3 text-sm font-semibold text-indigo-800 hover:bg-indigo-100"
+                            >
+                                Ver entrega
                             </Link>
-                            <div>
-                                <h1 class="text-3xl font-bold text-gray-900">Historial de Versiones</h1>
-                                <p class="mt-2 text-gray-600">{{ proyecto.titulo }} ({{ proyecto.codigo }})</p>
-                            </div>
+                            <a :href="route('versiones.download', version.id)" class="inline-flex min-h-11 items-center rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                                Descargar entrega
+                            </a>
+                            <button v-if="!version.inscrita_en_evento_vigente" type="button" @click="confirmDeleteVersion(version.id, version.nombre_archivo)" class="min-h-11 rounded-lg px-3 text-sm font-medium text-red-700 hover:bg-red-50">
+                                Eliminar entrega
+                            </button>
                         </div>
-                        <div class="flex items-center space-x-3">
-                            <span :class="getEstadoBadgeClass(proyecto.estado)" class="rounded-full px-3 py-1 text-sm font-medium">
-                                {{ proyecto.estado }}
-                            </span>
-                        </div>
-                    </div>
-                </div>
-
-                <div v-if="feedbackMessage" class="mb-6 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-                    {{ feedbackMessage }}
-                </div>
-
-                <div v-if="errorMessage" class="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-                    {{ errorMessage }}
-                </div>
-
-                <div class="rounded-lg border border-gray-200 bg-white shadow-sm">
-                    <div class="border-b border-gray-200 px-6 py-4">
-                        <h2 class="text-lg font-semibold text-gray-900">Versiones del Proyecto</h2>
-                        <p class="mt-1 text-sm text-gray-600">Total de versiones: {{ versiones.length }}</p>
-                    </div>
-
-                    <div v-if="versiones.length > 0" class="divide-y divide-gray-200">
-                        <div
-                            v-for="(version, index) in versiones"
-                            :key="version.id"
-                            class="p-6 transition-colors duration-200 hover:bg-gray-50"
+                        <p v-if="version.inscrita_en_evento_vigente" class="text-sm text-amber-900">Esta entrega está en una inscripción vigente.</p>
+                        <a
+                            v-if="version.nombre_retroalimentacion"
+                            :href="route('versiones.retroalimentacion', version.id)"
+                            class="inline-flex min-h-11 items-center text-sm font-medium text-indigo-700 underline [overflow-wrap:anywhere]"
                         >
-                            <div class="flex items-start justify-between">
-                                <div class="flex-1">
-                                    <div class="mb-2 flex items-center">
-                                        <div class="flex items-center">
-                                            <svg class="mr-2 h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                                            </svg>
-                                            <h3 class="text-lg font-medium text-gray-900">{{ version.nombre_archivo }}</h3>
-                                        </div>
-                                        <span
-                                            v-if="index === 0"
-                                            class="ml-3 inline-flex items-center rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800"
-                                        >
-                                            Última versión
-                                        </span>
-                                    </div>
-
-                                    <div class="mb-3 grid grid-cols-1 gap-4 md:grid-cols-3">
-                                        <div>
-                                            <label class="mb-1 block text-sm font-medium text-gray-700">Subido por</label>
-                                            <p class="text-gray-600">{{ version.creador?.name || 'N/A' }}</p>
-                                        </div>
-                                        <div>
-                                            <label class="mb-1 block text-sm font-medium text-gray-700">Fecha</label>
-                                            <p class="text-gray-600">{{ formatDate(version.created_at) }}</p>
-                                        </div>
-                                        <div>
-                                            <label class="mb-1 block text-sm font-medium text-gray-700">Tamaño</label>
-                                            <p class="text-gray-600">{{ version.tamaño_archivo }}</p>
-                                        </div>
-                                    </div>
-
-                                    <div v-if="version.comentario" class="mb-3">
-                                        <label class="mb-1 block text-sm font-medium text-gray-700">Comentario</label>
-                                        <p class="rounded-md bg-gray-50 p-3 text-gray-600">{{ version.comentario }}</p>
-                                    </div>
-
-                                    <div class="flex items-center text-sm text-gray-500">
-                                        <svg class="mr-1 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                        </svg>
-                                        Versión {{ versiones.length - index }}
-                                    </div>
-                                </div>
-
-                                <div class="ml-4 flex flex-shrink-0 space-x-2">
-                                    <a
-                                        :href="route('versiones.download', version.id)"
-                                        target="_blank"
-                                        class="flex items-center rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors duration-200 hover:bg-blue-700"
-                                    >
-                                        <svg class="mr-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                                        </svg>
-                                        Descargar
-                                    </a>
-                                    <button
-                                        @click="confirmDeleteVersion(version.id, version.nombre_archivo)"
-                                        class="flex items-center rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white transition-colors duration-200 hover:bg-red-700"
-                                    >
-                                        <svg class="mr-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                        </svg>
-                                        Eliminar
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div v-else class="py-12 text-center">
-                        <svg class="mx-auto mb-4 h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                        </svg>
-                        <h3 class="mb-2 text-lg font-medium text-gray-900">No hay versiones disponibles</h3>
-                        <p class="mb-4 text-gray-500">Este proyecto aún no tiene versiones del documento.</p>
-                        <Link
-                            :href="route('proyectos.show', proyecto.id)"
-                            class="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors duration-200 hover:bg-blue-700"
-                        >
-                            Volver al Proyecto
-                        </Link>
-                    </div>
+                            Retroalimentación anterior · {{ version.nombre_retroalimentacion }}
+                        </a>
+                    </article>
                 </div>
-            </div>
+
+                <div v-else class="px-4 py-10 text-center">
+                    <h2 class="font-semibold text-gray-900">{{ versiones.length ? 'No se encontraron versiones' : 'Todavía no hay entregas' }}</h2>
+                    <p class="mt-1 text-sm text-gray-600">{{ versiones.length ? 'Prueba con otro nombre, número o fecha.' : 'Las versiones que se suban al proyecto aparecerán aquí.' }}</p>
+                </div>
+            </section>
         </div>
     </AppLayout>
 </template>
 
 <script setup>
+import { confirmarAccion } from '@/utils/confirmacion';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
 const props = defineProps({
     proyecto: Object,
@@ -151,17 +102,7 @@ const props = defineProps({
 
 const feedbackMessage = ref(props.flash?.success || '');
 const errorMessage = ref('');
-
-const getEstadoBadgeClass = (estado) => {
-    const classes = {
-        Inscrito: 'bg-blue-100 text-blue-800',
-        'En revisión': 'bg-yellow-100 text-yellow-800',
-        Aprobado: 'bg-green-100 text-green-800',
-        Rechazado: 'bg-red-100 text-red-800',
-    };
-
-    return classes[estado] || 'bg-gray-100 text-gray-800';
-};
+const busqueda = ref('');
 
 const formatDate = (date) => new Date(date).toLocaleDateString('es-ES', {
     year: 'numeric',
@@ -171,8 +112,41 @@ const formatDate = (date) => new Date(date).toLocaleDateString('es-ES', {
     minute: '2-digit',
 });
 
-const confirmDeleteVersion = (versionId, fileName) => {
-    if (confirm(`¿Estás seguro de que quieres eliminar la versión «${fileName}»?\n\nEsta acción no se puede deshacer.`)) {
+const normalizar = (texto) => texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const entregas = computed(() => props.versiones.map((version, indice) => ({
+    version,
+    numero: props.versiones.length - indice,
+    reciente: indice === 0,
+})));
+
+const resultados = computed(() => {
+    const consulta = normalizar(busqueda.value.trim());
+    if (!consulta) return entregas.value;
+
+    const numeroBuscado = /^(?:version\s+)?(\d+)$/.exec(consulta);
+    if (numeroBuscado) return entregas.value.filter(({ numero }) => numero === Number(numeroBuscado[1]));
+
+    const palabras = consulta.split(/\s+/);
+    return entregas.value.filter(({ version, numero }) => {
+        const contenido = normalizar([
+            version.nombre_archivo,
+            `versión ${numero}`,
+            formatDate(version.created_at),
+            new Date(version.created_at).toLocaleDateString('es-CO'),
+            version.created_at?.slice(0, 10),
+            version.creador?.name,
+        ].join(' '));
+        return palabras.every((palabra) => contenido.includes(palabra));
+    });
+});
+
+const confirmDeleteVersion = async (versionId, fileName) => {
+    if (await confirmarAccion({
+        titulo: 'Eliminar versión',
+        mensaje: `Se eliminará «${fileName}». Esta acción no se puede deshacer.`,
+        accion: 'Eliminar versión',
+        peligrosa: true,
+    })) {
         deleteVersion(versionId);
     }
 };

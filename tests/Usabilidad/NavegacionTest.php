@@ -18,31 +18,29 @@ class NavegacionTest extends UsabilidadTestCase
         return [
             'Administrador' => ['Administrador', [
                 '/dashboard', '/users', '/semilleros', '/proyectos', '/eventos', '/rubricas',
-                '/historial-inscripciones', '/propuestas/pendientes', '/resultados-evaluacion', '/certificados',
-                '/reportes', '/notificaciones', '/auditoria',
+                '/historial-inscripciones', '/propuestas', '/resultados-evaluacion', '/certificados',
+                '/reportes', '/notificaciones',
             ]],
             'Coordinador' => ['Coordinador', [
                 '/dashboard', '/semilleros', '/proyectos', '/eventos', '/rubricas',
-                '/historial-inscripciones', '/propuestas/pendientes', '/resultados-evaluacion', '/reportes', '/certificados',
-                '/notificaciones', '/auditoria',
+                '/historial-inscripciones', '/propuestas', '/resultados-evaluacion', '/reportes', '/certificados',
+                '/notificaciones',
             ]],
             'Docente/Tutor' => ['Docente/Tutor', [
-                '/dashboard', '/semilleros', '/mis-semilleros', '/proyectos', '/mis-proyectos-evaluar',
-                '/resultados-evaluacion', '/eventos', '/estudiantes', '/solicitudes', '/notificaciones',
+                '/dashboard', '/mis-semilleros', '/mis-proyectos-evaluar',
+                '/evaluaciones', '/eventos', '/notificaciones',
             ]],
             'Estudiante' => ['Estudiante', [
-                '/dashboard', '/semilleros', '/proyectos', '/mis-inscripciones', '/mis-notas',
+                '/dashboard', '/mi-semillero', '/mis-inscripciones', '/mis-notas',
                 '/mis-certificados', '/eventos', '/notificaciones',
             ]],
             'Jurado' => ['Jurado', [
-                '/dashboard', '/mis-proyectos-evaluar', '/evaluaciones', '/rubricas', '/notificaciones',
+                '/dashboard', '/mis-proyectos-evaluar', '/evaluaciones', '/notificaciones',
             ]],
         ];
     }
 
-    /**
-     * @dataProvider menuPorRol
-     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('menuPorRol')]
     public function test_todas_las_opciones_del_menu_abren(string $rol, array $enlaces): void
     {
         $usuario = $this->usuarioConRol($rol);
@@ -69,10 +67,8 @@ class NavegacionTest extends UsabilidadTestCase
         $casos = [
             ['Coordinador', '/semilleros/create'],
             ['Coordinador', '/eventos/create'],
-            ['Coordinador', '/rubricas/create'],
             ['Administrador', '/users/create'],
-            ['Administrador', '/rubricas/create'],
-            ['Estudiante', '/nuevo-proyecto'],
+            ['Estudiante', '/mi-semillero'],
         ];
 
         $rotos = [];

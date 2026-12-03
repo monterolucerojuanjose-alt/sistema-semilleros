@@ -54,9 +54,8 @@ class VerificarConexionMySQL extends Command
         'eventos'              => 'Eventos',
         'inscripciones_evento' => 'Inscripciones',
         'evaluaciones'         => 'Evaluaciones',
-        'certificados'         => 'Certificados',
+        'certificates'         => 'Certificados',
         'notificaciones'       => 'Notificaciones',
-        'auditorias'           => 'Registros de auditoría',
     ];
 
     /**

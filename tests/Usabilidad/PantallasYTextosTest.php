@@ -214,8 +214,9 @@ class PantallasYTextosTest extends UsabilidadTestCase
         // envío real (MailChannel llama a lo mismo internamente).
         $html = (string) $mensaje->render();
 
+        // Corrección 2: asunto propio (AppServiceProvider, ResetPassword::toMailUsing).
         $this->assertSame(
-            'Recuperación de contraseña',
+            'Recupera tu contraseña - Sistema de Semilleros',
             $mensaje->subject,
             'El asunto del correo de recuperación no está traducido.'
         );
@@ -228,9 +229,11 @@ class PantallasYTextosTest extends UsabilidadTestCase
             );
         }
 
-        // La franja de marca y el botón deben llevar el color índigo del
-        // sistema, no el gris genérico del tema por defecto de Laravel.
-        $this->assertStringContainsString('#4f46e5', $html, 'El correo no lleva los colores de marca del sistema.');
+        // Corrección 2: el correo lleva el azul institucional de la
+        // Universidad Mariana y sus logos (incrustados con «cid:»).
+        $this->assertStringContainsString('#004E9D', $html, 'El correo no lleva los colores institucionales.');
+        $this->assertStringContainsString('cid:logo-umariana', $html, 'El correo no lleva el logo de la universidad.');
+        $this->assertStringContainsString('cid:logo-acreditada', $html, 'El correo no lleva el sello de acreditación.');
     }
 
     /** Los mensajes de recuperación que devuelve el servidor deben estar traducidos. */

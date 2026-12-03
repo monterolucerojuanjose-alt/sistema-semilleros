@@ -6,11 +6,11 @@
             <div class="mx-auto max-w-7xl sm:px-6 lg:px-8">
                 <!-- Header -->
                 <div class="mb-8">
-                    <div class="flex justify-between items-center">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <h1 class="text-3xl font-bold text-gray-900">Eventos Académicos</h1>
                             <p class="text-gray-600 mt-2">
-                                {{ isAdmin ? 'Gestiona los eventos académicos' : 'Explora y participa en eventos académicos' }}
+                                {{ isAdmin ? 'Gestiona los eventos académicos' : puedePostular ? 'Consulta los eventos y envía tu propuesta' : 'Consulta la programación y los detalles de los eventos' }}
                             </p>
                         </div>
                         <div v-if="isAdmin" class="flex space-x-3">
@@ -57,33 +57,37 @@
                 </div>
 
                 <!-- Filtros -->
-                <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="mb-6 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.7fr)] lg:grid-cols-[minmax(0,1fr)_minmax(12rem,0.5fr)_auto]">
                         <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-2">Buscar evento</label>
+                            <label for="buscar-evento" class="mb-2 block text-sm font-medium text-gray-700">Buscar evento</label>
                             <input
                                 v-model="search"
-                                type="text"
+                                id="buscar-evento"
+                                type="search"
                                 placeholder="Buscar por título o ubicación..."
                                 class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                             />
                         </div>
-                        <div v-if="isAdmin">
-                            <label class="block text-sm font-medium text-gray-700 mb-2">Estado</label>
+                        <div>
+                            <label for="estado-evento" class="block text-sm font-medium text-gray-700 mb-2">Estado</label>
                             <select
+                                id="estado-evento"
                                 v-model="selectedEstado"
                                 class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                             >
                                 <option value="">Todos los estados</option>
-                                <option value="activo">Activo</option>
-                                <option value="inactivo">Inactivo</option>
-                                <option value="finalizado">Finalizado</option>
+                                <option value="activo">Próximos</option>
+                                <option value="en_curso">En curso</option>
+                                <option value="finalizado">Finalizados</option>
+                                <option v-if="isAdmin" value="inactivo">Inactivos</option>
                             </select>
                         </div>
-                        <div class="flex items-end">
+                        <div class="flex items-end sm:col-span-2 lg:col-span-1">
                             <button
+                                type="button"
                                 @click="clearFilters"
-                                class="w-full bg-gray-500 hover:bg-gray-600 text-white font-medium py-2 px-4 rounded-md transition-colors duration-200"
+                                class="w-full rounded-md border border-gray-300 bg-white px-4 py-2 font-medium text-gray-700 transition-colors hover:bg-gray-50 sm:w-auto"
                             >
                                 Limpiar Filtros
                             </button>
@@ -92,8 +96,9 @@
                 </div>
 
                 <!-- Lista de eventos -->
-                <div v-if="filteredEventos.length > 0" class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-                    <div v-for="evento in filteredEventos" :key="evento.id"
+                <div v-if="filteredEventos.length > 0" ref="inicioEventos" tabindex="-1" aria-label="Listado de eventos"
+                     class="grid scroll-mt-24 grid-cols-1 gap-6 focus:outline-none md:grid-cols-2 lg:grid-cols-3">
+                    <div v-for="evento in eventosPagina" :key="evento.id"
                          class="tarjeta-interactiva animar-entrada overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
                         <!-- Imagen del evento -->
                         <div v-if="evento.imagen" class="h-48 bg-gray-200 overflow-hidden">
@@ -145,7 +150,7 @@
                                     <svg class="w-4 h-4 mr-2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                                     </svg>
-                                    <span class="font-semibold">{{ formatPrice(evento.precio) }}</span>
+                                    <span class="font-semibold">{{ resumirTarifas(evento.opciones_participacion) }}</span>
                                 </div>
                                 <div v-if="evento.cupo_maximo" class="flex items-center text-sm text-gray-500">
                                     <svg class="w-4 h-4 mr-2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -155,8 +160,6 @@
                                 </div>
                             </div>
 
-                            <!-- Motivo del rechazo: para que el estudiante sepa qué corregir sin
-                                 tener que ir a otra pantalla -->
                             <div
                                 v-if="!isAdmin && evento.fue_rechazado && evento.propuesta_rechazada?.motivo_rechazo"
                                 class="mb-4 rounded-xl border border-red-200 bg-red-50 p-4"
@@ -165,10 +168,12 @@
                                     <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
                                     </svg>
-                                    Propuesta rechazada
+                                    {{ evento.propuesta_rechazada.rechazo_por_plazo ? 'Rechazada por límite de tiempo' : 'Propuesta rechazada' }}
                                 </p>
                                 <p class="mt-1 text-sm text-red-800">{{ evento.propuesta_rechazada.motivo_rechazo }}</p>
-                                <p class="mt-1.5 text-xs text-red-600">Corrígela y envíala de nuevo cuando quieras.</p>
+                                <p v-if="evento.estado_dinamico === 'activo'" class="mt-1.5 text-xs text-red-600">
+                                    Puedes corregirla y volver a enviarla antes de que empiece el evento.
+                                </p>
                             </div>
 
                             <!-- Estado de inscripción para estudiantes -->
@@ -199,6 +204,18 @@
                             <div class="flex flex-wrap gap-3 [&>*]:min-w-[8rem]">
                                 <!-- Botones para Admin/Coordinador -->
                                 <template v-if="isAdmin">
+                                    <Link
+                                        :href="route('eventos.show', evento.id)"
+                                        class="flex-1 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white px-4 py-3 rounded-lg text-sm font-semibold text-center transition-all duration-200 shadow-md hover:shadow-lg min-w-0"
+                                    >
+                                        <div class="flex items-center justify-center">
+                                            <svg class="w-4 h-4 mr-2 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                            </svg>
+                                            <span class="truncate">Ver detalles</span>
+                                        </div>
+                                    </Link>
                                     <Link
                                         :href="route('eventos.participantes', evento.id)"
                                         class="flex-1 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white px-4 py-3 rounded-lg text-sm font-semibold text-center transition-all duration-200 shadow-md hover:shadow-lg min-w-0"
@@ -236,6 +253,7 @@
 
                                 <!-- Botón para Estudiantes -->
                                 <template v-else>
+                                    <template v-if="puedePostular">
                                     <button
                                         v-if="!evento.esta_inscrito && evento.estado_dinamico === 'activo' && !evento.fue_rechazado"
                                         @click="inscribirse(evento)"
@@ -307,7 +325,7 @@
                                         </div>
                                     </button>
                                     <button
-                                        v-if="evento.esta_inscrito"
+                                        v-if="evento.puede_cancelar_inscripcion"
                                         @click="cancelarInscripcion(evento)"
                                         class="flex-1 bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white px-4 py-3 rounded-xl text-sm font-bold transition-all duration-200 shadow-lg hover:shadow-xl"
                                     >
@@ -318,6 +336,7 @@
                                             <span>Cancelar</span>
                                         </div>
                                     </button>
+                                    </template>
                                     <Link
                                         :href="route('eventos.show', evento.id)"
                                         class="flex-1 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white px-4 py-3 rounded-xl text-sm font-bold text-center transition-all duration-200 shadow-lg hover:shadow-xl"
@@ -341,16 +360,23 @@
                     <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                     </svg>
-                    <h3 class="mt-2 text-sm font-medium text-gray-900">No hay eventos disponibles</h3>
+                    <h3 class="mt-2 text-sm font-medium text-gray-900">{{ hayFiltros ? 'Ningún evento coincide' : 'No hay eventos disponibles' }}</h3>
                     <p class="mt-1 text-sm text-gray-500">
-                        {{ isAdmin ? 'Comienza creando un nuevo evento.' : 'No hay eventos disponibles en este momento.' }}
+                        {{ hayFiltros ? 'Prueba con otro título, ubicación o estado.' : isAdmin ? 'Comienza creando un nuevo evento.' : 'Consulta de nuevo cuando se publiquen eventos.' }}
                     </p>
                 </div>
+                <PaginadorLocal
+                    v-model="paginaEventos"
+                    :total="filteredEventos.length"
+                    :por-pagina="EVENTOS_POR_PAGINA"
+                    etiqueta="eventos"
+                    class="mt-6 rounded-xl border border-gray-200 bg-white px-3 py-2 shadow-sm sm:px-5"
+                />
             </div>
         </div>
 
         <!-- Modal de Inscripción con Propuesta -->
-        <div v-if="showModal" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+        <div v-if="puedePostular && showModal" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
             <div class="flex items-center justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
                 <!-- Overlay -->
                 <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" @click="showModal = false"></div>
@@ -366,8 +392,8 @@
                                     </h3>
                                     <p class="text-sm text-gray-600 mb-6">
                                         {{ modoCorreccion
-                                            ? 'Ya rellenamos el formulario con lo que habías enviado. Corrige lo que se te señaló y sube el documento actualizado.'
-                                            : 'Complete el formulario con los datos de su proyecto para inscribirse en el evento.' }}
+                                            ? 'Actualiza los datos de la propuesta. Adjuntaremos la última entrega que subiste a tu proyecto.'
+                                            : 'La propuesta incluirá automáticamente la última entrega de tu proyecto.' }}
                                     </p>
 
                                     <!-- Motivo del rechazo anterior, visible mientras se corrige -->
@@ -383,6 +409,15 @@
                                         </p>
                                     </div>
 
+                                    <SelectorDocumentoPostulacion
+                                        v-model="form.version_proyecto_id"
+                                        :opciones="versionesElegibles"
+                                        :error="form.errors.version_proyecto_id"
+                                        :correccion="modoCorreccion"
+                                        @seleccionar="seleccionarDocumento"
+                                    />
+
+                                    <template v-if="versionesElegibles.length">
                                     <!-- Título del Proyecto -->
                                     <div class="mb-4">
                                         <label class="block text-sm font-medium text-gray-700 mb-2">Título del Proyecto *</label>
@@ -412,107 +447,51 @@
                                         <div v-if="form.errors.descripcion_proyecto" class="text-red-600 text-sm mt-1">{{ form.errors.descripcion_proyecto }}</div>
                                     </div>
 
-                                    <!-- Archivo del Proyecto -->
-                                    <div class="mb-4">
-                                        <label class="block text-sm font-medium text-gray-700 mb-2">Archivo del Proyecto (PDF, DOC, DOCX) *</label>
-                                        <input
-                                            @change="handleFileChange"
-                                            type="file"
-                                            accept=".pdf,.doc,.docx"
-                                            required
-                                            class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                        />
-                                        <p class="text-xs text-gray-500 mt-1">Tamaño máximo: 10 MB</p>
-                                        <div v-if="form.errors.archivo_proyecto" class="text-red-600 text-sm mt-1">{{ form.errors.archivo_proyecto }}</div>
-                                    </div>
+                                    <SelectorModalidadPostulacion
+                                        v-model="form.modalidad"
+                                        :opciones="eventoSeleccionado?.opciones_participacion ?? []"
+                                        :error="form.errors.modalidad"
+                                    />
 
-                                    <!-- Modalidad de participación -->
-                                    <div class="mb-4">
-                                        <label class="block text-sm font-medium text-gray-700 mb-2">Modalidad de Participación *</label>
-                                        <select
-                                            v-model="form.modalidad"
-                                            required
-                                            class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                        >
-                                            <option value="">Selecciona la modalidad</option>
-                                            <option v-for="modalidad in modalidades" :key="modalidad" :value="modalidad">{{ modalidad }}</option>
-                                        </select>
-                                        <div v-if="form.errors.modalidad" class="text-red-600 text-sm mt-1">{{ form.errors.modalidad }}</div>
-                                    </div>
+                                    <!-- Formato oficial de inscripción de la modalidad elegida -->
+                                    <FormatoInscripcionModalidad
+                                        v-if="formatosInscripcion && form.modalidad"
+                                        v-model="form.formato"
+                                        :formatos="formatosInscripcion"
+                                        :modalidad="form.modalidad"
+                                        :integrantes="equipoSeleccionado"
+                                        :errors="form.errors"
+                                    />
 
-                                    <!-- Área de participación -->
-                                    <div class="mb-4">
-                                        <label class="block text-sm font-medium text-gray-700 mb-2">Área de Participación *</label>
-                                        <select
-                                            v-model="form.area_participacion"
-                                            required
-                                            class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                        >
-                                            <option value="">Selecciona el área</option>
-                                            <option v-for="area in areasParticipacion" :key="area" :value="area">{{ area }}</option>
-                                        </select>
-                                        <div v-if="form.errors.area_participacion" class="text-red-600 text-sm mt-1">{{ form.errors.area_participacion }}</div>
-                                    </div>
+                                    <!-- Área de participación: se asigna sola según el semillero del proyecto -->
 
-                                    <!-- Participantes -->
-                                    <div class="mb-4">
-                                        <label class="block text-sm font-medium text-gray-700 mb-2">Participantes del Proyecto *</label>
-                                        <div v-for="(participante, index) in form.participantes" :key="index" class="mb-3 p-3 bg-gray-50 rounded-md">
-                                            <div class="flex justify-between items-center mb-2">
-                                                <span class="text-sm font-medium text-gray-700">Participante {{ index + 1 }}</span>
-                                                <button
-                                                    v-if="form.participantes.length > 1"
-                                                    type="button"
-                                                    @click="removerParticipante(index)"
-                                                    class="text-red-600 hover:text-red-800 text-sm"
-                                                >
-                                                    Eliminar
-                                                </button>
-                                            </div>
-                                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                                <div>
-                                                    <input
-                                                        v-model="participante.nombre"
-                                                        type="text"
-                                                        required
-                                                        placeholder="Nombre completo"
-                                                        class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                                    />
-                                                    <div v-if="form.errors[`participantes.${index}.nombre`]" class="text-red-600 text-xs mt-1">
-                                                        {{ form.errors[`participantes.${index}.nombre`] }}
-                                                    </div>
-                                                </div>
-                                                <div>
-                                                    <input
-                                                        v-model="participante.email"
-                                                        type="email"
-                                                        required
-                                                        placeholder="correo@ejemplo.com"
-                                                        class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                                    />
-                                                    <div v-if="form.errors[`participantes.${index}.email`]" class="text-red-600 text-xs mt-1">
-                                                        {{ form.errors[`participantes.${index}.email`] }}
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <button
-                                            type="button"
-                                            @click="agregarParticipante"
-                                            class="mt-2 text-blue-600 hover:text-blue-800 text-sm font-medium"
-                                        >
-                                            + Agregar otro participante
-                                        </button>
-                                    </div>
+                                    <AreaParticipacionAutomatica
+
+                                        v-model="form.area_participacion"
+
+                                        :versiones="documentosParaPostular"
+
+                                        :version-id="form.version_proyecto_id"
+
+                                        :areas="areasParticipacion"
+
+                                        :error="form.errors.area_participacion"
+
+                                    />
+
+                                    </template>
                                 </div>
                             </div>
                         </div>
 
                         <!-- Botones de Acción -->
+                        <p v-if="erroresFormato" class="border-t border-red-100 bg-red-50 px-4 py-2 text-sm text-red-700 sm:px-6" role="alert">
+                            Revisa el formato de inscripción: {{ erroresFormato }} {{ erroresFormato === 1 ? 'dato por corregir' : 'datos por corregir' }} (marcados en rojo).
+                        </p>
                         <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse gap-3">
                             <button
                                 type="submit"
-                                :disabled="form.processing"
+                                :disabled="form.processing || !form.version_proyecto_id"
                                 :class="modoCorreccion ? 'bg-violet-600 hover:bg-violet-700 focus:ring-violet-500' : 'bg-green-600 hover:bg-green-700 focus:ring-green-500'"
                                 class="w-full sm:w-auto inline-flex justify-center rounded-md border border-transparent shadow-sm px-6 py-2 text-base font-medium text-white focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50"
                             >
@@ -536,18 +515,30 @@
 </template>
 
 <script setup>
+import { confirmarAccion } from '@/utils/confirmacion';
 import { ref, computed } from 'vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import PaginadorLocal from '@/Components/PaginadorLocal.vue';
+import SelectorDocumentoPostulacion from '@/Components/SelectorDocumentoPostulacion.vue';
+import SelectorModalidadPostulacion from '@/Components/SelectorModalidadPostulacion.vue';
+import AreaParticipacionAutomatica from '@/Components/AreaParticipacionAutomatica.vue';
+import FormatoInscripcionModalidad from '@/Components/FormatoInscripcionModalidad.vue';
+import { formatoVacio, aplicarFormatoGuardado } from '@/utils/formatoInscripcion';
+import { resumirTarifas } from '@/utils/tarifasEvento';
+import { usePaginacionLocal } from '@/utils/paginacionLocal';
 
 const props = defineProps({
+    puedePostular: Boolean,
+    documentosParaPostular: { type: Array, default: () => [] },
     eventos: Array,
     auth: Object,
     // Cuántos eventos admiten propuestas ahora. Llega null para los roles que
     // gestionan eventos, porque el aviso es solo para el estudiante.
     eventosAbiertos: { type: Number, default: null },
-    modalidades: { type: Array, default: () => [] },
     areasParticipacion: { type: Array, default: () => [] },
+    // Formatos oficiales de inscripción por modalidad (RedCOLSI).
+    formatosInscripcion: { type: Object, default: null },
 });
 
 const search = ref('');
@@ -559,7 +550,8 @@ const isAdmin = computed(() => {
 
 // Variables para el modal
 const showModal = ref(false);
-const eventoSeleccionado = ref(null);
+const eventoSeleccionadoId = ref(null);
+const eventoSeleccionado = computed(() => props.eventos.find((evento) => evento.id === eventoSeleccionadoId.value));
 // Distingue un primer envío de una corrección, para el título del modal y
 // para mostrar el motivo del rechazo anterior mientras se reenvía.
 const modoCorreccion = ref(false);
@@ -568,31 +560,30 @@ const modoCorreccion = ref(false);
 const form = useForm({
     titulo_proyecto: '',
     descripcion_proyecto: '',
-    archivo_proyecto: null,
+    version_proyecto_id: '',
     modalidad: '',
     area_participacion: '',
-    participantes: [
-        { nombre: '', email: '' }
-    ]
+    formato: formatoVacio(),
 });
 
-const filteredEventos = computed(() => {
-    let filtered = props.eventos || [];
+// Equipo del proyecto elegido: son los autores que se registran en el formato.
+const equipoSeleccionado = computed(() => props.documentosParaPostular
+    .find((version) => version.id === form.version_proyecto_id)?.participantes ?? []);
+const erroresFormato = computed(() => Object.keys(form.errors).filter((clave) => clave.startsWith('formato')).length);
 
-    if (search.value) {
-        const searchLower = search.value.toLowerCase();
-        filtered = filtered.filter(evento =>
-            evento.titulo.toLowerCase().includes(searchLower) ||
-            (evento.ubicacion && evento.ubicacion.toLowerCase().includes(searchLower))
-        );
-    }
+const normalizarBusqueda = (texto) => (texto ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').trim().toLowerCase();
+const busqueda = computed(() => normalizarBusqueda(search.value));
+const hayFiltros = computed(() => Boolean(busqueda.value || selectedEstado.value));
+const filteredEventos = computed(() => (props.eventos ?? []).filter((evento) => {
+    const coincideEstado = !selectedEstado.value || evento.estado_dinamico === selectedEstado.value;
+    const coincideBusqueda = !busqueda.value || [evento.titulo, evento.ubicacion]
+        .some((texto) => normalizarBusqueda(texto).includes(busqueda.value));
 
-    if (selectedEstado.value) {
-        filtered = filtered.filter(evento => evento.estado === selectedEstado.value);
-    }
-
-    return filtered;
-});
+    return coincideEstado && coincideBusqueda;
+}));
+const EVENTOS_POR_PAGINA = 6;
+const { pagina: paginaEventos, elementos: eventosPagina, inicioLista: inicioEventos } =
+    usePaginacionLocal(filteredEventos, EVENTOS_POR_PAGINA, [busqueda, selectedEstado]);
 
 const clearFilters = () => {
     search.value = '';
@@ -607,12 +598,6 @@ const formatDate = (date) => {
         hour: '2-digit',
         minute: '2-digit'
     });
-};
-
-const formatPrice = (price) => {
-    return price > 0
-        ? `$${parseFloat(price).toLocaleString('es-CO')}`
-        : 'Gratis';
 };
 
 const getEstadoBadgeClass = (estado) => {
@@ -637,13 +622,14 @@ const getEstadoDotClass = (estado) => {
 
 const inscribirse = (evento) => {
     // Abrir el modal con el formulario de inscripción
-    eventoSeleccionado.value = evento;
+    eventoSeleccionadoId.value = evento.id;
     modoCorreccion.value = false;
     showModal.value = true;
 
     // Resetear el formulario
     form.reset();
-    form.participantes = [{ nombre: '', email: '' }];
+    form.clearErrors();
+    seleccionarDocumento(versionesElegibles.value[0]);
 };
 
 /**
@@ -654,61 +640,67 @@ const inscribirse = (evento) => {
  * error la misma versión que ya fue rechazada.
  */
 const corregirYReenviar = (evento) => {
-    eventoSeleccionado.value = evento;
+    eventoSeleccionadoId.value = evento.id;
     modoCorreccion.value = true;
     showModal.value = true;
 
     const anterior = evento.propuesta_rechazada ?? {};
     form.reset();
+    form.clearErrors();
     form.titulo_proyecto = anterior.titulo_proyecto ?? '';
     form.descripcion_proyecto = anterior.descripcion_proyecto ?? '';
-    form.modalidad = anterior.modalidad ?? '';
+    form.modalidad = evento.opciones_participacion.some((opcion) => opcion.modalidad === anterior.modalidad) ? anterior.modalidad : '';
     form.area_participacion = anterior.area_participacion ?? '';
-    form.participantes = anterior.participantes?.length
-        ? anterior.participantes.map((p) => ({ nombre: p.nombre, email: p.email }))
-        : [{ nombre: '', email: '' }];
+    aplicarFormatoGuardado(form.formato, anterior.formato_inscripcion);
+    seleccionarDocumento(versionesElegibles.value[0]);
 };
 
-const cancelarInscripcion = (evento) => {
-    if (confirm(`¿Estás seguro de cancelar tu inscripción a "${evento.titulo}"?`)) {
+const cancelarInscripcion = async (evento) => {
+    if (await confirmarAccion({
+        titulo: 'Cancelar inscripción',
+        mensaje: `¿Quieres retirar tu inscripción a «${evento.titulo}»?`,
+        accion: 'Cancelar inscripción',
+        peligrosa: true,
+    })) {
         router.post(route('eventos.cancelar-inscripcion', evento.id), {}, {
             preserveScroll: true,
         });
     }
 };
 
-// Funciones para el modal
-const handleFileChange = (event) => {
-    const file = event.target.files[0];
-    if (file) {
-        form.archivo_proyecto = file;
-    }
-};
+const versionesElegibles = computed(() => props.documentosParaPostular.filter(
+    (version) => !modoCorreccion.value || version.id !== eventoSeleccionado.value?.propuesta_rechazada?.version_proyecto_id,
+));
 
-const agregarParticipante = () => {
-    form.participantes.push({ nombre: '', email: '' });
-};
-
-const removerParticipante = (index) => {
-    if (form.participantes.length > 1) {
-        form.participantes.splice(index, 1);
+const seleccionarDocumento = (version) => {
+    form.version_proyecto_id = version?.id ?? '';
+    if (version && !modoCorreccion.value) {
+        form.titulo_proyecto = version.titulo;
+        form.descripcion_proyecto = (version.resumen || '').slice(0, 2000);
+        // Lo que el equipo ya diligenció para este proyecto en otro evento.
+        aplicarFormatoGuardado(form.formato, version.formato_anterior);
     }
 };
 
 const submitPropuesta = () => {
+    if (!versionesElegibles.value.some((version) => version.id === form.version_proyecto_id)) return;
     if (!eventoSeleccionado.value) return;
 
     form.post(route('eventos.inscribir', eventoSeleccionado.value.id), {
         onSuccess: () => {
             showModal.value = false;
             form.reset();
-            form.participantes = [{ nombre: '', email: '' }];
         }
     });
 };
 
-const confirmDelete = (evento) => {
-    if (confirm(`¿Estás seguro de eliminar el evento "${evento.titulo}"? Esta acción no se puede deshacer.`)) {
+const confirmDelete = async (evento) => {
+    if (await confirmarAccion({
+        titulo: 'Eliminar evento',
+        mensaje: `Se eliminará «${evento.titulo}». Esta acción no se puede deshacer.`,
+        accion: 'Eliminar evento',
+        peligrosa: true,
+    })) {
         router.delete(route('eventos.destroy', evento.id));
     }
 };

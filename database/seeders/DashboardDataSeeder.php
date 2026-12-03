@@ -8,7 +8,6 @@ use App\Models\Semillero;
 use App\Models\Proyecto;
 use App\Models\InscripcionEvento;
 use App\Models\Evaluacion;
-use App\Models\Certificado;
 use App\Models\Rubrica;
 use App\Models\CriterioRubrica;
 use Illuminate\Support\Facades\Hash;
@@ -46,7 +45,6 @@ class DashboardDataSeeder extends Seeder
         $this->crearEvaluacionesAdicionales();
 
         // Crear certificados adicionales
-        $this->crearCertificadosAdicionales();
 
         $this->command->info('✅ Datos adicionales para dashboard creados exitosamente!');
     }
@@ -56,35 +54,35 @@ class DashboardDataSeeder extends Seeder
         $usuarios = [
             [
                 'name' => 'María González',
-                'email' => 'maria.gonzalez@estudiante.edu',
+                'email' => 'maria.gonzalez@umariana.edu.co',
                 'password' => Hash::make('password123'),
                 'estado' => 'activo',
                 'role' => 'Estudiante'
             ],
             [
                 'name' => 'Pedro Rodríguez',
-                'email' => 'pedro.rodriguez@estudiante.edu',
+                'email' => 'pedro.rodriguez@umariana.edu.co',
                 'password' => Hash::make('password123'),
                 'estado' => 'activo',
                 'role' => 'Estudiante'
             ],
             [
                 'name' => 'Ana López',
-                'email' => 'ana.lopez@estudiante.edu',
+                'email' => 'ana.lopez@umariana.edu.co',
                 'password' => Hash::make('password123'),
                 'estado' => 'activo',
                 'role' => 'Estudiante'
             ],
             [
                 'name' => 'Dr. Carlos Ruiz',
-                'email' => 'carlos.ruiz@docente.edu',
+                'email' => 'carlos.ruiz@umariana.edu.co',
                 'password' => Hash::make('password123'),
                 'estado' => 'activo',
                 'role' => 'Docente/Tutor'
             ],
             [
                 'name' => 'Dra. Laura Torres',
-                'email' => 'laura.torres@jurado.edu',
+                'email' => 'laura.torres@umariana.edu.co',
                 'password' => Hash::make('password123'),
                 'estado' => 'activo',
                 'role' => 'Jurado'
@@ -297,35 +295,5 @@ class DashboardDataSeeder extends Seeder
         }
 
         $this->command->info('✅ Evaluaciones adicionales creadas');
-    }
-
-    private function crearCertificadosAdicionales()
-    {
-        $usuarios = User::whereHas('roles', function($q) {
-            $q->whereIn('name', ['Estudiante', 'Jurado', 'Coordinador']);
-        })->get();
-
-        $proyectos = Proyecto::where('estado', 'Aprobado')->get();
-        $tipos = ['Participante', 'Ponente', 'Jurado', 'Coordinador'];
-
-        foreach ($usuarios->take(10) as $usuario) {
-            $tipo = $tipos[array_rand($tipos)];
-            $proyecto = $tipo === 'Participante' || $tipo === 'Ponente'
-                ? $proyectos->random()
-                : null;
-
-            $codigoQr = 'CERT-' . strtoupper(uniqid());
-
-            Certificado::firstOrCreate([
-                'usuario_id' => $usuario->id,
-                'proyecto_id' => $proyecto?->id,
-                'tipo' => $tipo,
-                'codigo_qr' => $codigoQr,
-                'url_pdf' => 'certificados/certificado-' . $codigoQr . '.pdf',
-                'fecha_emision' => now()->subDays(rand(1, 30))
-            ]);
-        }
-
-        $this->command->info('✅ Certificados adicionales creados');
     }
 }

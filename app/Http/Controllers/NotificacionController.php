@@ -32,7 +32,7 @@ class NotificacionController extends Controller
     {
         $this->autorizarEnvio();
 
-        $roles = ['Administrador', 'Coordinador', 'Docente/Tutor', 'Estudiante', 'Jurado'];
+        $roles = \App\Support\RolesDisponibles::nombres();
 
         $usuarios = User::select('id', 'name', 'email')
             ->with('roles:id,name')
@@ -76,7 +76,7 @@ class NotificacionController extends Controller
             // exclude_unless descarta el campo cuando no corresponde al modo
             // elegido. Con "nullable" no basta: un arreglo vacío sí está
             // presente y la regla min:1 saltaría aunque el envío sea por rol.
-            'rol' => 'exclude_unless:modo,rol|required|string|exists:roles,name',
+            'rol' => ['exclude_unless:modo,rol', 'required', 'string', Rule::in(\App\Support\RolesDisponibles::nombres())],
             'usuario_ids' => 'exclude_unless:modo,usuarios|required|array|min:1',
             'usuario_ids.*' => 'exists:users,id',
         ], [

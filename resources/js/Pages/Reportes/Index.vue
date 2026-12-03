@@ -1,15 +1,49 @@
 <template>
     <AppLayout title="Reportes" :auth="auth">
-        <template #header>
-            <div>
-                <h2 class="text-xl font-bold leading-tight text-gray-900">Generación de reportes</h2>
-                <p class="mt-1 text-sm text-gray-500">
-                    Elige qué información necesitas, ajusta los filtros y descárgala en PDF para imprimir o en Excel para analizarla.
-                </p>
-            </div>
-        </template>
+        <div class="mx-auto max-w-7xl space-y-6 py-1 sm:px-6 sm:py-6 lg:px-8">
+            <!-- Panorama del sistema -->
+            <section class="animar-entrada overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-indigo-900 to-violet-900 p-6 text-white shadow-xl sm:p-8">
+                <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                    <div>
+                        <p class="text-sm font-medium text-indigo-200">Reportes</p>
+                        <h1 class="mt-1 text-2xl font-bold sm:text-3xl">Panorama del sistema</h1>
+                        <p class="mt-1 max-w-2xl text-sm text-indigo-200">
+                            Las cifras generales de un vistazo. Abajo eliges qué reporte generar y lo descargas en PDF o Excel.
+                        </p>
+                    </div>
+                    <div v-if="panorama.promedio !== null" class="rounded-xl bg-white/10 px-4 py-3 text-right backdrop-blur">
+                        <p class="text-xs text-indigo-200">Nota promedio · {{ panorama.evaluadas }} evaluada(s)</p>
+                        <p class="text-3xl font-bold tabular-nums">{{ panorama.promedio }}<span class="text-base font-medium text-indigo-200"> / 100</span></p>
+                    </div>
+                </div>
 
-        <div class="mx-auto max-w-7xl space-y-6">
+                <div class="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                    <div v-for="c in panorama.cifras" :key="c.clave" class="rounded-xl bg-white/10 p-4 ring-1 ring-white/10 backdrop-blur">
+                        <p class="text-3xl font-bold tabular-nums">{{ c.valor }}</p>
+                        <p class="mt-0.5 text-xs font-medium uppercase tracking-wide text-indigo-200">{{ c.etiqueta }}</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Distribuciones -->
+            <section class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+                <div v-for="bloque in distribuciones" :key="bloque.titulo" class="animar-entrada min-w-0 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+                    <h3 class="text-sm font-semibold text-gray-900">{{ bloque.titulo }}</h3>
+                    <p class="text-xs text-gray-500">{{ bloque.subtitulo }}</p>
+                    <ul v-if="bloque.datos.length" class="mt-4 space-y-3">
+                        <li v-for="d in bloque.datos" :key="d.etiqueta">
+                            <div class="flex items-center justify-between gap-3 text-sm">
+                                <span class="truncate text-gray-700" :title="d.etiqueta">{{ d.etiqueta }}</span>
+                                <span class="shrink-0 font-semibold tabular-nums text-gray-900">{{ d.total }}</span>
+                            </div>
+                            <div class="mt-1 h-2 overflow-hidden rounded-full bg-gray-100">
+                                <div :class="['h-full rounded-full', bloque.color]" :style="{ width: porcentaje(d.total, bloque.datos) + '%' }"></div>
+                            </div>
+                        </li>
+                    </ul>
+                    <p v-else class="mt-6 text-center text-sm text-gray-400">Sin datos todavía.</p>
+                </div>
+            </section>
             <!-- Paso 1: tipo de reporte -->
             <section class="animar-entrada rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
                 <div class="mb-4 flex items-center gap-3">
@@ -28,14 +62,14 @@
                         :class="[
                             'group flex items-start gap-3 rounded-xl border p-4 text-left transition-all duration-200',
                             filtros.tipo_reporte === opcion.valor
-                                ? 'border-indigo-500 bg-indigo-50 ring-2 ring-indigo-500/20'
-                                : 'border-gray-200 bg-white hover:border-indigo-300 hover:bg-gray-50',
+                                ? 'border-transparent bg-white shadow-md ring-2 ring-indigo-500'
+                                : 'border-gray-200 bg-white hover:-translate-y-0.5 hover:shadow-md',
                         ]"
                     >
                         <span
                             :class="[
                                 'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition-colors',
-                                filtros.tipo_reporte === opcion.valor ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-600 group-hover:bg-indigo-100 group-hover:text-indigo-700',
+                                'bg-gradient-to-br text-white shadow-sm', opcion.color,
                             ]"
                         >
                             <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
@@ -76,31 +110,65 @@
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     <div v-if="aplica('evento_id')">
                         <label for="evento_id" class="mb-1.5 block text-sm font-medium text-gray-700">Evento</label>
-                        <select id="evento_id" v-model="filtros.evento_id" class="campo">
-                            <option value="">Todos los eventos</option>
-                            <option v-for="evento in eventos" :key="evento.id" :value="evento.id">
-                                {{ evento.titulo }} ({{ fechaCorta(evento.fecha_inicio) }})
-                            </option>
-                        </select>
+                        <SelectorBuscable id="evento_id" v-model="filtros.evento_id" :opciones="opcionesEventos"
+                            texto-todos="Todos los eventos" placeholder="Escribe el nombre del evento…" />
                     </div>
 
                     <div v-if="aplica('semillero_id')">
                         <label for="semillero_id" class="mb-1.5 block text-sm font-medium text-gray-700">Semillero</label>
-                        <select id="semillero_id" v-model="filtros.semillero_id" class="campo">
-                            <option value="">Todos los semilleros</option>
-                            <option v-for="semillero in semilleros" :key="semillero.id" :value="semillero.id">
-                                {{ semillero.nombre }}
-                            </option>
+                        <SelectorBuscable id="semillero_id" v-model="filtros.semillero_id" :opciones="opcionesSemilleros"
+                            texto-todos="Todos los semilleros" placeholder="Escribe el nombre del semillero…" />
+                    </div>
+
+                    <div v-if="aplica('tipo_certificado')">
+                        <label for="tipo_certificado" class="mb-1.5 block text-sm font-medium text-gray-700">Tipo de certificado</label>
+                        <select id="tipo_certificado" v-model="filtros.tipo_certificado" class="campo">
+                            <option value="">Todos los tipos</option>
+                            <option v-for="(nombre, clave) in tiposCertificado" :key="clave" :value="clave">{{ nombre }}</option>
                         </select>
                     </div>
 
                     <div v-if="aplica('estado')">
-                        <label for="estado" class="mb-1.5 block text-sm font-medium text-gray-700">Estado</label>
+                        <label for="estado" class="mb-1.5 block text-sm font-medium text-gray-700">
+                            {{ filtros.tipo_reporte === 'postulaciones' ? 'Estado de la propuesta' : 'Estado' }}
+                        </label>
                         <select id="estado" v-model="filtros.estado" class="campo">
                             <option value="">Todos los estados</option>
                             <option v-for="estado in estadosDisponibles" :key="estado" :value="estado">
                                 {{ estadoLegible(estado) }}
                             </option>
+                        </select>
+                    </div>
+
+                    <div v-if="aplica('modalidad')">
+                        <label for="modalidad" class="mb-1.5 block text-sm font-medium text-gray-700">Modalidad</label>
+                        <select id="modalidad" v-model="filtros.modalidad" class="campo">
+                            <option value="">Todas las modalidades</option>
+                            <option v-for="modalidad in modalidades" :key="modalidad" :value="modalidad">{{ modalidad }}</option>
+                        </select>
+                    </div>
+
+                    <div v-if="aplica('facultad')">
+                        <label for="facultad" class="mb-1.5 block text-sm font-medium text-gray-700">Facultad</label>
+                        <select id="facultad" v-model="filtros.facultad" class="campo">
+                            <option value="">Todas las facultades</option>
+                            <option v-for="facultad in Object.keys(facultadesProgramas)" :key="facultad" :value="facultad">{{ facultad }}</option>
+                        </select>
+                    </div>
+
+                    <div v-if="aplica('programa')">
+                        <label for="programa" class="mb-1.5 block text-sm font-medium text-gray-700">Programa académico</label>
+                        <select id="programa" v-model="filtros.programa" class="campo">
+                            <option value="">Todos los programas</option>
+                            <option v-for="programa in programasDisponibles" :key="programa" :value="programa">{{ programa }}</option>
+                        </select>
+                    </div>
+
+                    <div v-if="aplica('estado_evaluacion')">
+                        <label for="estado_evaluacion" class="mb-1.5 block text-sm font-medium text-gray-700">Estado de evaluación</label>
+                        <select id="estado_evaluacion" v-model="filtros.estado_evaluacion" class="campo">
+                            <option value="">Todos los estados</option>
+                            <option v-for="estado in estadosEvaluacion" :key="estado" :value="estado">{{ estadoLegible(estado) }}</option>
                         </select>
                     </div>
 
@@ -127,7 +195,7 @@
                     El rango de fechas se aplica sobre la {{ fechaPorTipo?.[filtros.tipo_reporte] }}.
                 </p>
                 <p v-if="filtros.evento_id && conAgrupacion" class="mt-1 text-xs text-gray-500">
-                    Al elegir un evento, el PDF incluye además un resumen por línea temática.
+                    Al elegir un evento, el PDF incluye además un resumen por programa, línea temática o área.
                 </p>
             </section>
 
@@ -201,41 +269,48 @@
                     </span>
                 </div>
 
+                <dl v-if="vistaPreviaData.indicadores?.length" class="grid grid-cols-2 gap-3 border-b border-gray-100 p-4 sm:grid-cols-3 sm:px-6 lg:grid-cols-6">
+                    <div v-for="(indicador, i) in vistaPreviaData.indicadores" :key="indicador.etiqueta" class="relative overflow-hidden rounded-xl border border-gray-100 bg-white p-3 shadow-sm">
+                        <span :class="['absolute inset-x-0 top-0 h-1 bg-gradient-to-r', TIPOS_REPORTE[i % TIPOS_REPORTE.length].color]" aria-hidden="true"></span>
+                        <dt class="text-xs font-medium text-gray-600">{{ indicador.etiqueta }}</dt>
+                        <dd class="mt-1 text-2xl font-bold tabular-nums text-gray-900">{{ indicador.valor }}</dd>
+                    </div>
+                </dl>
+
                 <div v-if="vistaPreviaData.total > 0" class="overflow-x-auto">
                     <table class="min-w-full divide-y divide-gray-200">
                         <thead class="bg-gray-50">
                             <tr>
                                 <th class="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500">N.º</th>
                                 <th
-                                    v-for="columna in columnas"
-                                    :key="columna"
-                                    class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500"
+                                    v-for="columna in vistaPreviaData.columnas"
+                                    :key="columna.clave"
+                                    :class="['whitespace-nowrap px-4 py-3 text-xs font-semibold uppercase tracking-wider text-gray-500',
+                                        ['numero', 'nota'].includes(columna.tipo) ? 'text-center' : 'text-left']"
                                 >
-                                    {{ columna }}
+                                    {{ columna.titulo }}
+                                    <span v-if="!columna.pdf" class="ml-0.5 font-normal normal-case text-gray-400" title="Esta columna va en el Excel; el PDF la omite para ser legible.">(Excel)</span>
                                 </th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-100 bg-white">
                             <tr
-                                v-for="(item, indice) in vistaPreviaData.datos.slice(0, LIMITE_VISTA)"
+                                v-for="(item, indice) in vistaPreviaData.filas.slice(0, LIMITE_VISTA)"
                                 :key="indice"
                                 class="transition-colors hover:bg-gray-50"
                             >
                                 <td class="px-4 py-3 text-center text-xs text-gray-400">{{ indice + 1 }}</td>
                                 <td
-                                    v-for="(celda, clave) in fila(item)"
-                                    :key="clave"
-                                    :class="['px-4 py-3 align-top text-sm text-gray-700', anchoColumna(clave)]"
+                                    v-for="columna in vistaPreviaData.columnas"
+                                    :key="columna.clave"
+                                    :class="['whitespace-pre-line px-4 py-3 align-top text-sm text-gray-700 [overflow-wrap:anywhere]', anchoColumna(columna)]"
                                 >
-                                    <span
-                                        v-if="clave === 'estado'"
-                                        :class="['inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold', claseEstado(celda)]"
-                                    >
-                                        {{ celda }}
+                                    <span v-if="columna.tipo === 'estado' && !esVacio(item[columna.clave])" :class="['inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold', claseEstado(item[columna.clave])]">
+                                        {{ item[columna.clave] }}
                                     </span>
-                                    <span v-else-if="clave === 'nota'" :class="['font-semibold tabular-nums', claseNota(celda)]">{{ celda }}</span>
-                                    <span v-else-if="clave === 'principal'" class="font-medium text-gray-900">{{ celda }}</span>
-                                    <span v-else :class="{ 'text-gray-400': esVacio(celda) }">{{ celda }}</span>
+                                    <span v-else-if="columna.tipo === 'nota'" :class="['font-semibold tabular-nums', claseNota(item[columna.clave])]">{{ item[columna.clave] }}</span>
+                                    <span v-else-if="columna.tipo === 'principal'" class="font-medium text-gray-900">{{ item[columna.clave] }}</span>
+                                    <span v-else :class="{ 'text-gray-400': esVacio(item[columna.clave]) }">{{ item[columna.clave] }}</span>
                                 </td>
                             </tr>
                         </tbody>
@@ -282,6 +357,7 @@
 
 <script setup>
 import AppLayout from '@/Layouts/AppLayout.vue';
+import SelectorBuscable from '@/Components/SelectorBuscable.vue';
 import { ref, reactive, computed, watch } from 'vue';
 import axios from 'axios';
 
@@ -291,84 +367,135 @@ const props = defineProps({
     eventos: Array,
     estadosPorTipo: Object,
     tipos: Array,
+    modalidades: Array,
+    estadosEvaluacion: Array,
+    tiposCertificado: { type: Object, default: () => ({}) },
+    facultadesProgramas: Object,
     // Qué filtros respeta cada tipo; viene del servidor para no repetir la
     // lista aquí y que ambos lados no se desincronicen.
     filtrosPorTipo: Object,
     fechaPorTipo: Object,
+    panorama: { type: Object, default: () => ({ cifras: [], promedio: null, evaluadas: 0, propuestasPorEstado: [], estudiantesPorFacultad: [], eventosTop: [] }) },
 });
+
+const distribuciones = computed(() => [
+    { titulo: 'Propuestas por estado', subtitulo: 'Todas las propuestas enviadas a eventos', datos: props.panorama.propuestasPorEstado ?? [], color: 'bg-gradient-to-r from-indigo-500 to-violet-500' },
+    { titulo: 'Estudiantes por facultad', subtitulo: 'Cuentas con rol de estudiante', datos: props.panorama.estudiantesPorFacultad ?? [], color: 'bg-gradient-to-r from-emerald-500 to-teal-500' },
+    { titulo: 'Eventos con más propuestas', subtitulo: 'Los 5 con mayor participación', datos: props.panorama.eventosTop ?? [], color: 'bg-gradient-to-r from-amber-400 to-orange-500' },
+]);
+const porcentaje = (valor, datos) => {
+    const maximo = Math.max(...datos.map((d) => d.total), 1);
+    return Math.max(4, Math.round((valor / maximo) * 100));
+};
 
 const LIMITE_VISTA = 10;
 
 const TIPOS_REPORTE = [
     {
+        valor: 'postulaciones',
+        color: 'from-indigo-500 to-violet-600',
+        nombre: 'Postulaciones a eventos',
+        descripcion: 'Estudiantes por propuesta, documento presentado, admisión y calificaciones.',
+        icono: 'M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 12l2 2 4-4',
+    },
+    {
+        valor: 'certificados',
+        color: 'from-yellow-400 to-amber-600',
+        nombre: 'Certificados',
+        descripcion: 'Quiénes participaron en un evento y obtuvieron certificado, con su nota y código.',
+        icono: 'M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z',
+    },
+    {
         valor: 'semilleros',
+        color: 'from-emerald-500 to-teal-600',
         nombre: 'Semilleros',
-        descripcion: 'Tutor, coordinador, integrantes y proyectos de cada semillero.',
+        descripcion: 'Programa, coordinador responsable, estudiantes, proyectos, propuestas a eventos y certificados.',
         icono: 'M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z',
     },
     {
         valor: 'proyectos',
+        color: 'from-sky-500 to-blue-600',
         nombre: 'Proyectos',
-        descripcion: 'Proyectos registrados con su autor, semillero y estado.',
+        descripcion: 'Autor, coautores, semillero, entregas y postulaciones.',
         icono: 'M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z',
     },
     {
         valor: 'eventos',
+        color: 'from-amber-400 to-orange-500',
         nombre: 'Eventos',
-        descripcion: 'Eventos académicos con fechas, lugar, cupo y participación.',
+        descripcion: 'Propuestas admitidas y evaluadas, nota promedio, certificados, tarifas y rúbricas.',
         icono: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z',
     },
     {
         valor: 'inscripciones',
-        nombre: 'Inscripciones',
-        descripcion: 'Proyectos inscritos en eventos como ponencia o póster.',
+        color: 'from-fuchsia-500 to-pink-600',
+        nombre: 'Inscripciones a ponencias y pósteres',
+        descripcion: 'Historial de inscripciones por tipo de presentación.',
         icono: 'M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01',
     },
     {
         valor: 'evaluaciones',
+        color: 'from-rose-500 to-red-600',
         nombre: 'Evaluaciones',
-        descripcion: 'Calificaciones de los jurados (0 a 100) con promedios.',
+        descripcion: 'Notas de los jurados (0 a 100), si aprobó y promedios.',
         icono: 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z',
     },
     {
         valor: 'participantes',
-        nombre: 'Participantes',
-        descripcion: 'Estudiantes con sus semilleros y proyectos.',
+        color: 'from-cyan-500 to-sky-600',
+        nombre: 'Estudiantes',
+        descripcion: 'Cuenta, semillero, coordinador, proyectos, propuestas, nota promedio y certificados de cada estudiante.',
         icono: 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z',
     },
 ];
 
 // Los tipos que, al filtrar por evento, agregan el resumen por línea temática.
-const TIPOS_CON_AGRUPACION = ['proyectos', 'inscripciones', 'evaluaciones', 'participantes'];
+const TIPOS_CON_AGRUPACION = ['proyectos', 'inscripciones', 'evaluaciones', 'participantes', 'certificados'];
 
 const filtros = reactive({
-    tipo_reporte: '',
+    tipo_reporte: 'postulaciones',
     fecha_inicio: '',
     fecha_fin: '',
     semillero_id: '',
     evento_id: '',
     estado: '',
     tipo: '',
+    modalidad: '',
+    facultad: '',
+    programa: '',
+    estado_evaluacion: '',
+    tipo_certificado: '',
 });
 
 const cargando = ref(null); // null | 'vista' | 'pdf' | 'excel'
 const vistaPreviaData = ref(null);
 const aviso = ref(null);
 
+const opcionesEventos = computed(() => (props.eventos ?? []).map((e) => ({
+    valor: e.id, etiqueta: e.titulo, detalle: `${fechaCorta(e.fecha_inicio)} · ${estadoLegible(e.estado_dinamico ?? e.estado)}`,
+})));
+const opcionesSemilleros = computed(() => (props.semilleros ?? []).map((s) => ({
+    valor: s.id, etiqueta: s.nombre, detalle: s.programa || '',
+})));
+
 const tipoActual = computed(() => TIPOS_REPORTE.find((t) => t.valor === filtros.tipo_reporte));
 const estadosDisponibles = computed(() => props.estadosPorTipo?.[filtros.tipo_reporte] ?? []);
 const conAgrupacion = computed(() => TIPOS_CON_AGRUPACION.includes(filtros.tipo_reporte));
 const aplica = (campo) => (props.filtrosPorTipo?.[filtros.tipo_reporte] ?? []).includes(campo);
+const camposFiltro = Object.keys(filtros).filter((campo) => campo !== 'tipo_reporte');
+const programasDisponibles = computed(() => filtros.facultad
+    ? props.facultadesProgramas[filtros.facultad] ?? []
+    : [...new Set(Object.values(props.facultadesProgramas).flat())].sort((a, b) => a.localeCompare(b, 'es')));
 
 const hayFiltros = computed(() =>
-    ['fecha_inicio', 'fecha_fin', 'semillero_id', 'evento_id', 'estado', 'tipo'].some((c) => filtros[c] && aplica(c))
+    camposFiltro.some((c) => filtros[c] && aplica(c))
 );
 
 // Al cambiar de tipo, los filtros que el nuevo tipo no admite se limpian y el
 // estado elegido deja de ser válido (cada entidad tiene sus propios estados).
 watch(() => filtros.tipo_reporte, () => {
     filtros.estado = '';
-    ['semillero_id', 'evento_id', 'tipo', 'fecha_inicio', 'fecha_fin'].forEach((campo) => {
+    camposFiltro.forEach((campo) => {
         if (!aplica(campo)) filtros[campo] = '';
     });
     vistaPreviaData.value = null;
@@ -376,9 +503,12 @@ watch(() => filtros.tipo_reporte, () => {
 
 // Cualquier cambio de filtro deja desactualizada la vista previa mostrada.
 watch(
-    () => [filtros.fecha_inicio, filtros.fecha_fin, filtros.semillero_id, filtros.evento_id, filtros.estado, filtros.tipo],
+    () => camposFiltro.map((campo) => filtros[campo]),
     () => { vistaPreviaData.value = null; }
 );
+watch(programasDisponibles, (programas) => {
+    if (filtros.programa && !programas.includes(filtros.programa)) filtros.programa = '';
+});
 
 /** Sólo los filtros con valor que aplican al tipo elegido. */
 const parametros = () => {
@@ -424,9 +554,10 @@ const descargar = async (formato) => {
 
 const vistaPrevia = async () => {
     cargando.value = 'vista';
+    const filtrosSolicitados = parametros();
     try {
-        const { data } = await axios.get(route('reportes.preview'), { params: parametros() });
-        vistaPreviaData.value = data;
+        const { data } = await axios.get(route('reportes.preview'), { params: filtrosSolicitados });
+        if (JSON.stringify(filtrosSolicitados) === JSON.stringify(parametros())) vistaPreviaData.value = data;
     } catch (error) {
         console.error('Error al obtener la vista previa:', error);
         mostrarAviso('No se pudo cargar la vista previa.', 'error');
@@ -436,7 +567,7 @@ const vistaPrevia = async () => {
 };
 
 const limpiarFiltros = () => {
-    ['fecha_inicio', 'fecha_fin', 'semillero_id', 'evento_id', 'estado', 'tipo'].forEach((c) => { filtros[c] = ''; });
+    camposFiltro.forEach((c) => { filtros[c] = ''; });
 };
 
 let temporizadorAviso = null;
@@ -452,6 +583,10 @@ const ESTADOS = {
     activo: 'Activo', inactivo: 'Inactivo', finalizado: 'Finalizado', evaluado: 'Evaluado',
     pendiente: 'Pendiente', aprobado: 'Aprobado', rechazado: 'Rechazado', inscrito: 'Inscrito',
     aceptado: 'Aceptado', 'en revisión': 'En revisión',
+    en_revision: 'En revisión', sin_evaluar: 'Sin evaluar', en_curso: 'En curso',
+    asistio: 'Asistió', no_asistio: 'No asistió', cancelado: 'Cancelado',
+    admitidos: 'Admitidos (incluye asistencia)',
+    vigente: 'Vigente', revocado: 'Revocado',
 };
 const estadoLegible = (valor) => {
     if (!valor) return 'Sin estado';
@@ -465,6 +600,11 @@ const COLORES_ESTADO = {
     Rechazado: 'bg-red-100 text-red-800',
     'En revisión': 'bg-amber-100 text-amber-800', Pendiente: 'bg-amber-100 text-amber-800',
     Inscrito: 'bg-blue-100 text-blue-800', Finalizado: 'bg-indigo-100 text-indigo-800',
+    'En curso': 'bg-blue-100 text-blue-800', Asistió: 'bg-emerald-100 text-emerald-800',
+    'No asistió': 'bg-red-100 text-red-800',
+    Vigente: 'bg-emerald-100 text-emerald-800', Revocado: 'bg-red-100 text-red-800',
+    Aprobó: 'bg-emerald-100 text-emerald-800', 'No aprobó': 'bg-red-100 text-red-800',
+    'Sin evaluar': 'bg-gray-100 text-gray-700',
 };
 const claseEstado = (etiqueta) => COLORES_ESTADO[etiqueta] ?? 'bg-gray-100 text-gray-700';
 
@@ -476,106 +616,20 @@ const claseNota = (texto) => {
     return 'text-red-700';
 };
 
-// Las columnas cortas (fechas, cifras, estados) van en una sola línea y las de
-// texto tienen un ancho mínimo; si no caben, la tabla se desplaza de lado en
-// lugar de partir cada palabra en varios renglones.
-const COLUMNAS_CORTAS = ['codigo', 'fecha', 'inicio', 'fin', 'nota', 'estado', 'tipo', 'integrantes', 'proyectos_count', 'participantes', 'inscritos'];
-const anchoColumna = (clave) => {
-    if (clave === 'principal') return 'min-w-[14rem] max-w-xs';
-    if (COLUMNAS_CORTAS.includes(clave) || (clave === 'proyectos' && filtros.tipo_reporte === 'semilleros')) return 'whitespace-nowrap';
-    return 'min-w-[9rem]';
+// Las columnas cortas (fechas, cifras, notas, estados) van en una sola línea
+// y las de texto tienen un ancho mínimo; si no caben, la tabla se desplaza de
+// lado en lugar de partir cada palabra en varios renglones.
+const anchoColumna = (columna) => {
+    if (columna.tipo === 'principal') return 'min-w-[14rem] max-w-xs';
+    if (['numero', 'nota'].includes(columna.tipo)) return 'whitespace-nowrap text-center';
+    if (['fecha', 'estado'].includes(columna.tipo)) return 'whitespace-nowrap';
+    return 'min-w-[9rem] max-w-sm';
 };
 
-const VACIOS = ['Sin asignar', 'Sin semillero', 'Sin proyectos', 'No aplica', 'Sin registrar', 'No especificada', 'Sin línea temática', '—'];
+const VACIOS = ['Sin asignar', 'Sin semillero', 'Sin proyectos', 'Sin proyecto', 'Sin entregas', 'No aplica', 'Sin registrar', 'No especificada', 'Sin línea temática', 'Sin rúbrica propia', '—'];
 const esVacio = (valor) => VACIOS.includes(valor);
 
 const fechaCorta = (fecha) => (fecha ? new Date(fecha).toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—');
-const nota = (valor) => (valor === null || valor === undefined ? 'Sin nota' : Number(valor).toFixed(2).replace('.', ','));
-
-const COLUMNAS = {
-    semilleros: ['Semillero', 'Línea temática', 'Tutor', 'Coordinador', 'Estado', 'Integrantes', 'Proyectos'],
-    eventos: ['Evento', 'Inicio', 'Fin', 'Ubicación', 'Estado', 'Participantes', 'Proyectos inscritos'],
-    proyectos: ['Código', 'Título', 'Autor', 'Semillero', 'Estado', 'Creación'],
-    inscripciones: ['Código', 'Proyecto', 'Autor', 'Evento', 'Tipo', 'Estado', 'Inscripción'],
-    evaluaciones: ['Proyecto', 'Autor', 'Modalidad', 'Jurado', 'Rúbrica / evento', 'Nota (0-100)', 'Fecha'],
-    participantes: ['Nombre', 'Correo electrónico', 'Estado', 'Semilleros', 'Proyectos', 'Registro'],
-};
-const columnas = computed(() => COLUMNAS[filtros.tipo_reporte] ?? []);
-
-/**
- * Celdas de una fila de la vista previa. Las claves especiales «principal»,
- * «estado» y «nota» reciben formato propio en la tabla.
- *
- * Ojo: «evaluaciones» llega ya normalizado desde el servidor (campos de
- * texto planos), a diferencia de los demás tipos, que son modelos con sus
- * relaciones anidadas.
- */
-const fila = (item) => {
-    switch (filtros.tipo_reporte) {
-        case 'semilleros':
-            return {
-                principal: item.nombre,
-                linea: item.linea_tematica || 'Sin línea temática',
-                tutor: item.tutor?.name || 'Sin asignar',
-                coordinador: item.coordinador?.name || 'Sin asignar',
-                estado: estadoLegible(item.estado),
-                integrantes: item.miembros_aprobados_count ?? 0,
-                proyectos: item.proyectos_count ?? 0,
-            };
-        case 'eventos':
-            return {
-                principal: item.titulo,
-                inicio: fechaCorta(item.fecha_inicio),
-                fin: fechaCorta(item.fecha_fin),
-                ubicacion: item.ubicacion || 'No especificada',
-                estado: estadoLegible(item.estado),
-                participantes: item.participantes_count ?? 0,
-                inscritos: item.inscripciones_count ?? 0,
-            };
-        case 'proyectos':
-            return {
-                codigo: item.codigo || '—',
-                principal: item.titulo,
-                autor: item.autor?.name || 'Sin autor',
-                semillero: item.semillero?.nombre || 'Sin semillero',
-                estado: estadoLegible(item.estado),
-                fecha: fechaCorta(item.created_at),
-            };
-        case 'inscripciones':
-            return {
-                codigo: item.codigo_inscripcion,
-                principal: item.proyecto?.titulo || 'Proyecto eliminado',
-                autor: item.proyecto?.autor?.name || 'Sin autor',
-                evento: item.evento?.titulo || 'Sin evento',
-                tipo: tipoLegible(item.tipo),
-                estado: estadoLegible(item.estado),
-                fecha: fechaCorta(item.created_at),
-            };
-        case 'evaluaciones':
-            return {
-                principal: item.proyecto,
-                autor: item.autor,
-                modalidad: item.modalidad || '—',
-                jurado: item.jurado,
-                rubrica: item.origen,
-                nota: nota(item.nota_final),
-                fecha: fechaCorta(item.fecha),
-            };
-        case 'participantes': {
-            const proyectos = item.proyectos ?? [];
-            return {
-                principal: item.name,
-                email: item.email,
-                estado: estadoLegible(item.estado ?? 'activo'),
-                semilleros: [...new Set(proyectos.map((p) => p.semillero?.nombre).filter(Boolean))].join(', ') || 'Sin semillero',
-                proyectos: proyectos.map((p) => p.titulo).filter(Boolean).join(', ') || 'Sin proyectos',
-                fecha: fechaCorta(item.created_at),
-            };
-        }
-        default:
-            return {};
-    }
-};
 </script>
 
 <style scoped>

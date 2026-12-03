@@ -4,7 +4,10 @@ import { Link } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import AvisoFlash from '@/Components/AvisoFlash.vue';
 import NotaCircular from '@/Components/NotaCircular.vue';
+import PaginadorLocal from '@/Components/PaginadorLocal.vue';
+import { normalizarBusqueda } from '@/utils/busqueda';
 import { ESCALA, formatoNota, nivelNota } from '@/utils/notas';
+import { usePaginacionLocal } from '@/utils/paginacionLocal';
 
 const props = defineProps({
     evaluadas: { type: Array, default: () => [] },
@@ -13,17 +16,23 @@ const props = defineProps({
     notaAprobatoria: { type: Number, default: 60 },
 });
 
-// Filtro por origen de la nota: todas, proyectos de semillero o eventos.
-const filtro = ref('todas');
-const filtros = computed(() => [
-    { valor: 'todas', texto: 'Todas', cantidad: props.evaluadas.length },
-    { valor: 'proyecto', texto: 'Proyectos', cantidad: props.evaluadas.filter((n) => n.tipo === 'proyecto').length },
-    { valor: 'evento', texto: 'Eventos', cantidad: props.evaluadas.filter((n) => n.tipo === 'evento').length },
-]);
+const busqueda = ref('');
+const campoBusqueda = ref(null);
+const limpiarBusqueda = () => {
+    busqueda.value = '';
+    campoBusqueda.value?.focus();
+};
 
-const evaluadasFiltradas = computed(() =>
-    filtro.value === 'todas' ? props.evaluadas : props.evaluadas.filter((n) => n.tipo === filtro.value)
-);
+const evaluadasFiltradas = computed(() => {
+    const termino = normalizarBusqueda(busqueda.value);
+    return termino ? props.evaluadas.filter((nota) => normalizarBusqueda(nota.titulo).includes(termino)) : props.evaluadas;
+});
+const NOTAS_POR_PAGINA = 6;
+const PENDIENTES_POR_PAGINA = 5;
+const { pagina: paginaNotas, elementos: notasPagina, inicioLista: inicioNotas } =
+    usePaginacionLocal(evaluadasFiltradas, NOTAS_POR_PAGINA, [busqueda]);
+const { pagina: paginaPendientes, elementos: pendientesPagina, inicioLista: inicioPendientes } =
+    usePaginacionLocal(computed(() => props.pendientes), PENDIENTES_POR_PAGINA);
 
 const indicadores = computed(() => [
     {
@@ -43,7 +52,8 @@ const indicadores = computed(() => [
     {
         etiqueta: 'Aprobadas',
         valor: `${props.resumen.aprobadas ?? 0} de ${props.resumen.total ?? 0}`,
-        pie: `nota mínima ${formatoNota(props.notaAprobatoria)}`,
+        // Cada evento fija su propia nota mínima.
+        pie: 'según la nota mínima de cada evento',
         color: 'text-gray-900',
         icono: 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z',
     },
@@ -96,8 +106,8 @@ const fechaLarga = (fecha) => {
                     <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                     Esperando calificación ({{ pendientes.length }})
                 </h2>
-                <ul class="mt-3 space-y-2">
-                    <li v-for="item in pendientes" :key="item.id" class="flex flex-col gap-2 rounded-lg bg-white px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+                <ul ref="inicioPendientes" tabindex="-1" aria-label="Trabajos por calificar" class="mt-3 scroll-mt-24 space-y-2 focus:outline-none">
+                    <li v-for="item in pendientesPagina" :key="item.id" class="flex flex-col gap-2 rounded-lg bg-white px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
                         <div class="min-w-0">
                             <p class="break-words text-sm font-medium text-gray-900">{{ item.titulo }}</p>
                             <p class="text-xs text-gray-500">
@@ -107,26 +117,34 @@ const fechaLarga = (fecha) => {
                         <span class="w-fit shrink-0 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">{{ item.estado_texto }}</span>
                     </li>
                 </ul>
+                <PaginadorLocal v-model="paginaPendientes" :total="pendientes.length" :por-pagina="PENDIENTES_POR_PAGINA"
+                    etiqueta="trabajos por calificar" class="mt-3 border-t border-amber-200 pt-2" />
             </section>
 
             <!-- Calificaciones -->
             <section class="space-y-4">
                 <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <h2 class="text-lg font-semibold text-gray-900">Calificaciones recibidas</h2>
-                    <div v-if="evaluadas.length" class="inline-flex w-fit rounded-lg border border-gray-200 bg-white p-1 shadow-sm" role="tablist">
+                    <div v-if="evaluadas.length" class="relative w-full sm:max-w-xs">
+                        <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.35-4.35M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z" />
+                        </svg>
+                        <label for="buscar-notas" class="sr-only">Buscar por nombre del proyecto</label>
+                        <input
+                            id="buscar-notas"
+                            ref="campoBusqueda"
+                            v-model="busqueda"
+                            type="search"
+                            placeholder="Nombre del proyecto"
+                            class="min-h-11 w-full rounded-lg border-gray-300 pl-9 pr-20 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500 [&::-webkit-search-cancel-button]:hidden"
+                        />
                         <button
-                            v-for="f in filtros"
-                            :key="f.valor"
+                            v-if="busqueda"
                             type="button"
-                            role="tab"
-                            :aria-selected="filtro === f.valor"
-                            @click="filtro = f.valor"
-                            :class="[
-                                'rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
-                                filtro === f.valor ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100',
-                            ]"
+                            class="absolute inset-y-0 right-0 rounded-r-lg px-3 text-xs font-semibold text-indigo-600 hover:bg-indigo-50"
+                            @click="limpiarBusqueda"
                         >
-                            {{ f.texto }} <span :class="filtro === f.valor ? 'text-indigo-200' : 'text-gray-400'">{{ f.cantidad }}</span>
+                            Limpiar
                         </button>
                     </div>
                 </div>
@@ -140,13 +158,14 @@ const fechaLarga = (fecha) => {
                     <p class="mx-auto mt-1 max-w-sm text-sm text-gray-500">Cuando un jurado califique tus proyectos o tus propuestas de evento, las verás aquí con su retroalimentación.</p>
                 </div>
 
-                <div v-else-if="!evaluadasFiltradas.length" class="rounded-xl border border-dashed border-gray-300 bg-white p-10 text-center text-sm text-gray-500">
-                    No tienes notas en esta categoría.
+                <div v-else-if="!evaluadasFiltradas.length" role="status" class="rounded-xl border border-dashed border-gray-300 bg-white p-10 text-center text-sm text-gray-500">
+                    No hay calificaciones que coincidan con ese nombre de proyecto.
                 </div>
 
-                <div v-else class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                <div v-else ref="inicioNotas" tabindex="-1" aria-label="Listado de calificaciones"
+                    class="grid scroll-mt-24 grid-cols-1 gap-4 focus:outline-none lg:grid-cols-2">
                     <article
-                        v-for="(nota, i) in evaluadasFiltradas"
+                        v-for="(nota, i) in notasPagina"
                         :key="nota.id"
                         :class="['animar-entrada flex flex-col rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-md', `retraso-${(i % 6) + 1}`]"
                     >
@@ -185,6 +204,9 @@ const fechaLarga = (fecha) => {
                         </div>
                     </article>
                 </div>
+
+                <PaginadorLocal v-model="paginaNotas" :total="evaluadasFiltradas.length" :por-pagina="NOTAS_POR_PAGINA"
+                    etiqueta="calificaciones" class="rounded-xl border border-gray-200 bg-white px-3 py-2 shadow-sm sm:px-5" />
 
                 <!-- Leyenda de la escala -->
                 <div v-if="evaluadas.length" class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-gray-200 bg-white px-4 py-3 text-xs text-gray-600">

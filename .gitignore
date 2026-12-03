@@ -38,3 +38,17 @@ Homestead.yaml
 Thumbs.db
 *.swp
 direccion_celular.txt
+
+# Copia del .env que crea scripts/configurar_correo_gmail.ps1 (puede tener claves)
+.env.antes_de_correo
+.env.antes_de_wompi
+
+# Paquete para Hostinger (incluye la base de datos con datos reales)
+/despliegue_hostinger/*.zip
+
+# Archivos temporales de Office (se crean al abrir un documento)
+~$*
+
+# Videos y presentaciones pesadas de la exposición: se comparten aparte
+demo_exposicion/*.mp4
+demo_exposicion/*.pptx

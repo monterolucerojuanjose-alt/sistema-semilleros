@@ -15,6 +15,27 @@ class RecursosPdf
 
     private static ?string $logo = null;
 
+    /** Logo horizontal «Universidad Mariana · Acreditada en Alta Calidad» (certificados). */
+    public static function logoCertificado(): ?string
+    {
+        return self::pngComoDataUri('images/certificado/logo-umariana-acreditada.png');
+    }
+
+    /** Sello circular de la Universidad Mariana (marca de agua del certificado). */
+    public static function selloCertificado(): ?string
+    {
+        return self::pngComoDataUri('images/certificado/sello-umariana.png');
+    }
+
+    private static function pngComoDataUri(string $ruta): ?string
+    {
+        $archivo = public_path($ruta);
+
+        return is_file($archivo)
+            ? 'data:image/png;base64,' . base64_encode(file_get_contents($archivo))
+            : null;
+    }
+
     /** Logo institucional como data URI PNG, o null si no se puede leer. */
     public static function logo(): ?string
     {

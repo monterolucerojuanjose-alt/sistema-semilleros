@@ -6,20 +6,23 @@
                     Gestión de Rúbricas
                 </h2>
                 <Link
-                    v-if="canCreate"
-                    :href="route('rubricas.create')"
+                    :href="route('eventos.create')"
                     class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors duration-200 flex items-center"
                 >
                     <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
                     </svg>
-                    Nueva Rúbrica
+                    Crear evento con rúbrica
                 </Link>
             </div>
         </template>
 
         <div class="py-12">
             <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+                <div class="mb-6 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
+                    Las rúbricas se crean al crear un evento. Allí puedes reutilizar cualquiera de estas para un evento nuevo:
+                    se copia y puedes ajustarla sin cambiar la original.
+                </div>
                 <!-- Mensajes: sin esto, "Se creó una copia…" o "No se puede
                      eliminar…" pasaban sin que nadie los viera. -->
                 <div v-if="page.props.flash?.success" class="mb-6 rounded-lg border border-green-400 bg-green-100 px-4 py-3 text-green-700">
@@ -37,16 +40,16 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                             </svg>
                             <h3 class="mt-2 text-sm font-medium text-gray-900">No hay rúbricas</h3>
-                            <p class="mt-1 text-sm text-gray-500">Comienza creando tu primera rúbrica de evaluación.</p>
-                            <div v-if="canCreate" class="mt-6">
+                            <p class="mt-1 text-sm text-gray-500">La primera rúbrica se crea junto con el primer evento.</p>
+                            <div class="mt-6">
                                 <Link
-                                    :href="route('rubricas.create')"
+                                    :href="route('eventos.create')"
                                     class="inline-flex items-center px-4 py-2 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700"
                                 >
                                     <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
                                     </svg>
-                                    Nueva Rúbrica
+                                    Crear evento con rúbrica
                                 </Link>
                             </div>
                         </div>
@@ -129,7 +132,7 @@
                                     v-if="canEdit && rubrica.evaluaciones_count > 0"
                                     class="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800"
                                 >
-                                    Ya calificó proyectos: sus criterios quedaron fijos. Puedes cambiar el nombre o duplicarla para ajustar los pesos.
+                                    Ya calificó proyectos: sus criterios quedaron fijos. Puedes cambiar el nombre o reutilizarla al crear un evento nuevo para ajustar los pesos.
                                 </p>
 
                                 <!-- Botones de acción -->
@@ -148,14 +151,7 @@
                                         Editar
                                     </Link>
                                     <button
-                                        v-if="canCreate && rubrica.evaluaciones_count > 0"
-                                        @click="duplicar(rubrica)"
-                                        class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white text-center py-2 px-3 rounded-md text-sm font-medium transition-colors duration-200"
-                                    >
-                                        Duplicar
-                                    </button>
-                                    <button
-                                        v-if="canDelete && rubrica.evaluaciones_count === 0"
+                                        v-if="canDelete"
                                         @click="confirmDelete(rubrica)"
                                         class="bg-red-600 hover:bg-red-700 text-white py-2 px-3 rounded-md text-sm font-medium transition-colors duration-200"
                                     >
@@ -186,10 +182,11 @@
                             </div>
                             <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left">
                                 <h3 class="text-lg leading-6 font-medium text-gray-900">
-                                    Eliminar rúbrica
+                                    {{ bloqueoEliminar ? 'No se puede eliminar esta rúbrica' : 'Eliminar rúbrica' }}
                                 </h3>
                                 <div class="mt-2">
-                                    <p class="text-sm text-gray-500">
+                                    <p v-if="bloqueoEliminar" class="text-sm text-gray-600">{{ bloqueoEliminar }}</p>
+                                    <p v-else class="text-sm text-gray-500">
                                         ¿Estás seguro de que quieres eliminar la rúbrica "{{ rubricaToDelete?.nombre }}"? Esta acción no se puede deshacer.
                                     </p>
                                 </div>
@@ -197,7 +194,15 @@
                         </div>
                     </div>
                     <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
+                        <Link
+                            v-if="rubricaToDelete?.evento"
+                            :href="route('eventos.index')"
+                            class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-blue-600 text-base font-medium text-white hover:bg-blue-700 sm:ml-3 sm:w-auto sm:text-sm"
+                        >
+                            Ir a eventos
+                        </Link>
                         <button
+                            v-if="!bloqueoEliminar"
                             @click="deleteRubrica"
                             class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-red-600 text-base font-medium text-white hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 sm:ml-3 sm:w-auto sm:text-sm"
                         >
@@ -207,7 +212,7 @@
                             @click="showDeleteModal = false"
                             class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm"
                         >
-                            Cancelar
+                            {{ bloqueoEliminar ? 'Entendido' : 'Cancelar' }}
                         </button>
                     </div>
                 </div>
@@ -250,10 +255,21 @@ const canDelete = computed(() => {
     );
 });
 
+// Por qué no se puede eliminar (o null si sí se puede). El servidor lo
+// vuelve a comprobar en RubricaController::destroy.
+const bloqueoEliminar = computed(() => {
+    const r = rubricaToDelete.value;
+    if (!r) return null;
+    if (r.evento) {
+        return `La rúbrica «${r.nombre}» está programada para el evento «${r.evento.titulo}». Para eliminarla, primero debes eliminar el evento.`;
+    }
+    if (r.evaluaciones_count > 0) {
+        return `La rúbrica «${r.nombre}» ya se usó para calificar ${r.evaluaciones_count} proyecto(s). Eliminarla borraría esas notas.`;
+    }
+    return null;
+});
+
 // Métodos
-const duplicar = (rubrica) => {
-    router.post(route('rubricas.duplicar', rubrica.id));
-};
 
 const confirmDelete = (rubrica) => {
     rubricaToDelete.value = rubrica;

@@ -1,32 +1,28 @@
 @props(['url'])
+{{--
+    Encabezado de todos los correos (corrección 2 de los jurados): logo oficial
+    de la Universidad Mariana sobre una tarjeta blanca con franja azul.
+
+    El logo va INCRUSTADO en el correo («cid:logo-umariana»), no enlazado a
+    una dirección web: así se ve aunque el sistema corra en 127.0.0.1, que
+    Gmail no puede alcanzar. Lo adjunta App\Listeners\IncrustarLogosEnCorreo.
+    El texto alternativo (alt) aparece si el cliente bloquea las imágenes.
+--}}
 <tr>
-<td class="header">
+<td class="header" align="center">
+<table class="header-card" align="center" width="570" cellpadding="0" cellspacing="0" role="presentation" style="background-color: #ffffff; border-top: 6px solid #004E9D; border-radius: 10px 10px 0 0;">
+<tr>
+<td class="header-logo" align="center" style="padding: 26px 24px 16px 24px; text-align: center;">
 <a href="{{ $url }}" style="display: inline-block; text-decoration: none;">
-<!--[if mso]>
-<table role="presentation" cellpadding="0" cellspacing="0" align="center"><tr><td>
-<![endif]-->
-<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin: 0 auto;">
-<tr>
-<td style="padding-right: 10px; vertical-align: middle;">
-<!-- Insignia de marca: un carácter en vez de una imagen, para que se vea
-     igual en cualquier cliente de correo, incluidos los que bloquean
-     imágenes por defecto. -->
-<table role="presentation" cellpadding="0" cellspacing="0" style="width: 38px; height: 38px; background-color: #4f46e5; border-radius: 10px;">
-<tr>
-<td align="center" valign="middle" style="width: 38px; height: 38px; font-size: 19px; line-height: 38px; text-align: center;">
-🎓
-</td>
-</tr>
-</table>
-</td>
-<td style="vertical-align: middle;">
-<span style="color: #1e1b4b; font-size: 20px; font-weight: 700; letter-spacing: 0.3px;">{{ $slot }}</span>
-</td>
-</tr>
-</table>
-<!--[if mso]>
-</td></tr></table>
-<![endif]-->
+<img src="cid:logo-umariana" width="220" height="86" alt="Universidad Mariana" style="display: block; width: 220px; height: auto; border: 0; margin: 0 auto; color: #004E9D; font-size: 20px; font-weight: bold;">
 </a>
+</td>
+</tr>
+<tr>
+<td class="header-subtitulo" align="center" style="color: #004E9D; font-size: 12px; font-weight: bold; letter-spacing: 1.5px; padding: 0 24px 18px 24px; text-align: center; text-transform: uppercase; border-bottom: 1px solid #e2e8f0;">
+{{ $slot }}
+</td>
+</tr>
+</table>
 </td>
 </tr>

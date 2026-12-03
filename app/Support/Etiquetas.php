@@ -31,6 +31,14 @@ class Etiquetas
         'aceptado' => 'Aceptado',
         'emitido' => 'Emitido',
         'anulado' => 'Anulado',
+        'sin_evaluar' => 'Sin evaluar',
+        'en_curso' => 'En curso',
+        'asistio' => 'Asistió',
+        'no_asistio' => 'No asistió',
+        'cancelado' => 'Cancelado',
+        'admitidos' => 'Admitidos (incluye asistencia)',
+        'vigente' => 'Vigente',
+        'revocado' => 'Revocado',
     ];
 
     private const TIPOS_INSCRIPCION = [
@@ -62,6 +70,17 @@ class Etiquetas
         return $valor === null ? 'Sin nota' : number_format((float) $valor, 2, ',', '.');
     }
 
+    public static function tarifaEvento(?float $precio): string
+    {
+        if (! ($precio > 0)) {
+            return 'Gratis';
+        }
+
+        $decimales = floor($precio) === $precio ? 0 : 2;
+
+        return 'COP ' . number_format($precio, $decimales, ',', '.');
+    }
+
     /**
      * Filtros con valor, ya traducidos a texto legible (nombres en vez de
      * identificadores y fechas en formato día/mes/año).
@@ -89,6 +108,17 @@ class Etiquetas
         }
         if (!empty($filtros['tipo'])) {
             $aplicados['Tipo'] = self::tipoInscripcion($filtros['tipo']);
+        }
+        foreach (['modalidad' => 'Modalidad', 'facultad' => 'Facultad', 'programa' => 'Programa académico'] as $campo => $etiqueta) {
+            if (! empty($filtros[$campo])) {
+                $aplicados[$etiqueta] = $filtros[$campo];
+            }
+        }
+        if (! empty($filtros['tipo_certificado'])) {
+            $aplicados['Tipo de certificado'] = \App\Models\Certificate::TIPOS[$filtros['tipo_certificado']] ?? $filtros['tipo_certificado'];
+        }
+        if (! empty($filtros['estado_evaluacion'])) {
+            $aplicados['Evaluación'] = self::estado($filtros['estado_evaluacion']);
         }
 
         return $aplicados;

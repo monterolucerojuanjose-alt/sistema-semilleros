@@ -15,15 +15,13 @@ class PanelInicioTest extends UsabilidadTestCase
         return [
             'Administrador' => ['Administrador', ['totalUsuarios', 'totalProyectos', 'totalSemilleros', 'totalCertificados']],
             'Coordinador' => ['Coordinador', ['totalSemilleros', 'totalProyectos', 'totalEvaluaciones', 'totalCertificados']],
-            'Docente/Tutor' => ['Docente/Tutor', ['misSemilleros', 'estudiantesAsignados', 'misProyectos', 'solicitudesPendientes']],
+            'Docente/Tutor' => ['Docente/Tutor', ['misSemilleros', 'misProyectos', 'evaluacionesPendientes']],
             'Jurado' => ['Jurado', ['evaluacionesPendientes', 'proyectosEvaluados', 'calificacionPromedio', 'totalAsignados']],
-            'Estudiante' => ['Estudiante', ['misProyectos', 'inscripcionesActivas', 'solicitudesPendientes', 'misCertificados']],
+            'Estudiante' => ['Estudiante', ['misProyectos', 'inscripcionesActivas', 'misCertificados']],
         ];
     }
 
-    /**
-     * @dataProvider roles
-     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('roles')]
     public function test_el_panel_entrega_contenido_a_cada_rol(string $rol, array $indicadores): void
     {
         $usuario = $this->usuarioConRol($rol);

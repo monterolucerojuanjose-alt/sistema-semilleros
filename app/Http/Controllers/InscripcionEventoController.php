@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\InscripcionEvento;
+use App\Models\EventoParticipante;
 use App\Models\Proyecto;
 use App\Jobs\EnviarNotificacionInscripcion;
 use App\Jobs\EnviarNotificacionEstadoInscripcion;
+use App\Services\VencimientoPropuestas;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
@@ -25,9 +27,10 @@ class InscripcionEventoController extends Controller
     /**
      * Mostrar lista de inscripciones
      */
-    public function index(Request $request): Response
+    public function index(Request $request, VencimientoPropuestas $vencimiento): Response
     {
         $user = auth()->user();
+        $vistaPersonal = $request->routeIs('mis-inscripciones');
 
         // Obtener filtros de la request
         $filtros = $request->only([
@@ -38,7 +41,11 @@ class InscripcionEventoController extends Controller
         $query = InscripcionEvento::with(['proyecto.autor', 'proyecto.semillero']);
 
         // Aplicar filtros según el rol del usuario
-        if ($user->hasRole(['Administrador', 'Coordinador'])) {
+        if ($vistaPersonal) {
+            $query->porUsuario($user->id)
+                ->with('evento:id,titulo')
+                ->porFecha($filtros['fecha_inicio'] ?? null, $filtros['fecha_fin'] ?? null);
+        } elseif ($user->hasRole(['Administrador', 'Coordinador'])) {
             // Administradores y coordinadores ven todas las inscripciones
             $query->buscar($filtros['buscar'] ?? '')
                   ->porEstado($filtros['estado'] ?? '')
@@ -64,24 +71,39 @@ class InscripcionEventoController extends Controller
                   ->porFecha($filtros['fecha_inicio'] ?? null, $filtros['fecha_fin'] ?? null);
         }
 
-        // Ordenar y paginar
-        $inscripciones = $query->orderBy('created_at', 'desc')->paginate(15);
+        $query->latest()->latest('id');
+        $inscripciones = $vistaPersonal ? ['data' => $query->get()] : $query->paginate(15);
 
         // NUEVO: Obtener propuestas de eventos del estudiante
         $propuestasEventosAprobadas = [];
         $propuestasPendientesRechazadas = [];
         if ($user->hasRole('Estudiante')) {
-            $propuestasEventosAprobadas = \App\Models\EventoParticipante::where('user_id', $user->id)
-                ->where('estado', 'aprobado')
-                ->with(['evento', 'revisor', 'evaluador'])
-                ->orderBy('created_at', 'desc')
+            $vencimiento->rechazarPendientes(EventoParticipante::porUsuario($user->id));
+            $propuestasEventosAprobadas = EventoParticipante::porUsuario($user->id)
+                ->whereIn('estado', EventoParticipante::ESTADOS_ACEPTADOS)
+                ->with(['evento', 'revisor', 'evaluador:id,name', 'segundoEvaluador:id,name', 'pagoVigente'])
+                ->latest()->latest('id')
                 ->get();
 
-            $propuestasPendientesRechazadas = \App\Models\EventoParticipante::where('user_id', $user->id)
+            $propuestasPendientesRechazadas = EventoParticipante::porUsuario($user->id)
                 ->whereIn('estado', ['pendiente', 'rechazado'])
-                ->with(['evento', 'revisor', 'evaluador'])
-                ->orderBy('created_at', 'desc')
-                ->get();
+                ->with(['evento', 'revisor', 'pagoVigente'])
+                ->latest()->latest('id')
+                ->get()
+                ->each(function (EventoParticipante $propuesta) {
+                    $propuesta->append('rechazo_por_plazo');
+                    $propuesta->evento?->append('estado_dinamico');
+                });
+
+            // Precio y enlace de pago de la modalidad elegida en cada
+            // propuesta, para avisar al estudiante si debe pagar.
+            // También la orden de pago vigente (para el botón «Pagar» y su estado).
+            foreach ([$propuestasEventosAprobadas, $propuestasPendientesRechazadas] as $propuestas) {
+                $propuestas->each(function ($p) {
+                    $p->setAttribute('pago', $p->evento?->opcionParaModalidad($p->modalidad));
+                    $p->setAttribute('orden_pago', $p->pagoVigente?->only(['id', 'estado', 'referencia', 'monto', 'pagado_en']));
+                });
+            }
         }
 
         // Resumen del usuario, calculado sin los filtros activos para que los
@@ -95,30 +117,31 @@ class InscripcionEventoController extends Controller
 
             // Sólo los estados que el listado muestra; de lo contrario el total
             // del resumen no coincidiría con las filas visibles.
-            $propuestasUsuario = \App\Models\EventoParticipante::where('user_id', $user->id)
-                ->whereIn('estado', ['aprobado', 'pendiente', 'rechazado'])
-                ->selectRaw('estado, COUNT(*) as total')
-                ->groupBy('estado')
-                ->pluck('total', 'estado');
+            $aceptadas = $propuestasEventosAprobadas->count();
+            $pendientes = $propuestasPendientesRechazadas->where('estado', 'pendiente')->count();
+            $rechazadas = $propuestasPendientesRechazadas->where('estado', 'rechazado')->count();
 
             $resumen = [
-                'total' => $inscripcionesUsuario->sum() + $propuestasUsuario->sum(),
-                'en_revision' => ($inscripcionesUsuario['En revisión'] ?? 0) + ($propuestasUsuario['pendiente'] ?? 0),
+                'total' => $inscripcionesUsuario->sum() + $aceptadas + $pendientes + $rechazadas,
+                'en_revision' => ($inscripcionesUsuario['En revisión'] ?? 0) + $pendientes,
                 'aceptadas' => ($inscripcionesUsuario['Aceptado'] ?? 0)
                     + ($inscripcionesUsuario['Aprobado'] ?? 0)
-                    + ($propuestasUsuario['aprobado'] ?? 0),
-                'rechazadas' => ($inscripcionesUsuario['Rechazado'] ?? 0) + ($propuestasUsuario['rechazado'] ?? 0),
+                    + $aceptadas,
+                'rechazadas' => ($inscripcionesUsuario['Rechazado'] ?? 0) + $rechazadas,
             ];
         }
 
         // Obtener datos adicionales para los filtros
-        $semilleros = \App\Models\Semillero::select('id', 'nombre')->get();
-        $estados = ['Inscrito', 'En revisión', 'Aceptado', 'Rechazado', 'Aprobado'];
+        $semilleros = \App\Models\Semillero::select('id', 'nombre')
+            ->when(\App\Policies\SemilleroPolicy::soloSemillerosInscritos($user), fn ($q) => $q->visiblesPara($user))
+            ->get();
+        $estados = ['Inscrito', 'En revisión', 'Aceptado', 'Rechazado'];
+        if (! $vistaPersonal) {
+            $estados[] = 'Aprobado';
+        }
         $tipos = ['Ponencia', 'Poster', 'Proyecto de Evento'];
 
-        // Determinar qué vista usar según la ruta
-        $routeName = request()->route() ? request()->route()->getName() : 'inscripciones.index';
-        $viewName = $routeName === 'mis-inscripciones' ? 'Inscripciones/MisInscripciones' : 'Inscripciones/Index';
+        $viewName = $vistaPersonal ? 'Inscripciones/MisInscripciones' : 'Inscripciones/Index';
 
         return Inertia::render($viewName, [
             'inscripciones' => $inscripciones,
@@ -231,7 +254,10 @@ class InscripcionEventoController extends Controller
 
         $inscripcion->delete();
 
-        return redirect()->route('inscripciones.index')
+        // Cada rol vuelve a su propia lista: el estudiante, a «Mis inscripciones».
+        $destino = $user->hasRole(['Administrador', 'Coordinador']) ? 'inscripciones.index' : 'mis-inscripciones';
+
+        return redirect()->route($destino)
             ->with('success', 'Inscripción cancelada exitosamente.');
     }
 

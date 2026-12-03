@@ -29,7 +29,7 @@ class DatosDemostracionSeeder extends Seeder
         // Administrador de ejemplo: varios seeders de abajo lo usan como
         // creador de eventos y emisor de certificados.
         $administrador = User::firstOrCreate(
-            ['email' => 'admin@semilleros.edu'],
+            ['email' => 'admin@umariana.edu.co'],
             [
                 'name' => 'Admin General',
                 'password' => Hash::make('admin123'),
@@ -51,10 +51,24 @@ class DatosDemostracionSeeder extends Seeder
             EvaluacionSeeder::class,
             TestDataSeeder::class,
 
-            CertificadoSeeder::class,
             DashboardDataSeeder::class,
             NotificacionSeeder::class,
             EventosSeeder::class,
+
+            // Corrección 2: semilleros y usuarios de otras facultades
+            FacultadesDemostracionSeeder::class,
         ]);
+
+        // Corrección 2: todo usuario y semillero de la demo debe tener
+        // facultad (los seeders anteriores no la ponen). Igual que la
+        // migración 2026_12_02: Ingeniería / Ingeniería de Sistemas.
+        \App\Models\Semillero::whereNull('facultad')->update(['facultad' => 'Ingeniería', 'programa' => 'Ingeniería de Sistemas']);
+        // Todos los usuarios con facultad y carrera (también admin y jurados).
+        \App\Support\CompletarCarreras::ejecutar();
+
+        // Corrección de los jurados: desde que el sistema exige verificar el
+        // correo, las cuentas de demostración deben nacer verificadas; si no,
+        // no podrían entrar. (Las cuentas reales se verifican por correo.)
+        User::whereNull('email_verified_at')->update(['email_verified_at' => now()]);
     }
 }

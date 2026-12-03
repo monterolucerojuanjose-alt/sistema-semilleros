@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Evento;
 use App\Models\EventoParticipante;
+use App\Support\CatalogoAcademico;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -63,20 +64,34 @@ class HistorialInscripcionesController extends Controller
         $search = $request->get('search', '');
         $estado = $request->get('estado', '');
         $evento = $request->get('evento', '');
+        $facultad = array_key_exists((string) $request->get('facultad'), CatalogoAcademico::FACULTADES) ? $request->get('facultad') : '';
+        $programa = (string) $request->get('programa', '');
 
         // «with» carga de antemano usuario, evento y evaluador. Sin esta
         // línea, pintar quince filas lanzaría cuarenta y cinco consultas
         // adicionales, una por cada dato relacionado de cada fila.
-        $query = EventoParticipante::with(['usuario', 'evento', 'evaluador'])
+        $propuestas = EventoParticipante::paraGestion($user);
+        $query = (clone $propuestas)->with(['usuario', 'evento', 'evaluador'])
             ->orderBy('created_at', 'desc');
 
         // El buscador mira en el nombre y el correo del estudiante, que es
         // por donde se busca a una persona en la práctica.
+        // También por carrera del estudiante y por título del proyecto.
         if ($search) {
-            $query->whereHas('usuario', function($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%");
+            $query->where(function ($q) use ($search) {
+                $q->where('titulo_proyecto', 'like', "%{$search}%")
+                  ->orWhereHas('usuario', fn ($u) => $u->where('name', 'like', "%{$search}%")
+                      ->orWhere('email', 'like', "%{$search}%")
+                      ->orWhere('programa', 'like', "%{$search}%"));
             });
+        }
+
+        if ($facultad) {
+            $query->whereHas('usuario', fn ($u) => $u->where('facultad', $facultad));
+        }
+
+        if ($programa) {
+            $query->delPrograma($programa);
         }
 
         if ($estado) {
@@ -89,7 +104,7 @@ class HistorialInscripcionesController extends Controller
 
         // Se pagina de quince en quince en lugar de traerlo todo: el historial
         // crece sin límite y cargarlo entero acabaría agotando la memoria.
-        $inscripciones = $query->paginate(15);
+        $inscripciones = $query->paginate(15)->withQueryString();
 
         // Lista de eventos para el desplegable del filtro. Se piden solo tres
         // columnas porque es lo único que necesita el desplegable.
@@ -97,21 +112,21 @@ class HistorialInscripcionesController extends Controller
             ->orderBy('fecha_inicio', 'desc')
             ->get();
 
-        // Cifras de la cabecera. Se calculan sobre el total del sistema y no
-        // sobre los resultados filtrados: son un panorama general, no un
-        // resumen de la búsqueda en curso.
+        // Totales de las propuestas a las que tiene acceso el usuario.
         $estadisticas = [
-            'total' => EventoParticipante::count(),
-            'pendientes' => EventoParticipante::where('estado', 'pendiente')->count(),
-            'aprobados' => EventoParticipante::where('estado', 'aprobado')->count(),
-            'rechazados' => EventoParticipante::where('estado', 'rechazado')->count(),
-            'cancelados' => EventoParticipante::where('estado', 'cancelado')->count(),
+            'total' => (clone $propuestas)->count(),
+            'pendientes' => (clone $propuestas)->where('estado', 'pendiente')->count(),
+            'aprobados' => (clone $propuestas)->where('estado', 'aprobado')->count(),
+            'rechazados' => (clone $propuestas)->where('estado', 'rechazado')->count(),
+            'cancelados' => (clone $propuestas)->where('estado', 'cancelado')->count(),
+            'pagadas' => (clone $propuestas)->where('estado_pago', 'pagado')->count(),
         ];
 
         return Inertia::render('HistorialInscripciones/Index', [
             'inscripciones' => $inscripciones,
             'eventos' => $eventos,
             'estadisticas' => $estadisticas,
+            'facultades' => CatalogoAcademico::FACULTADES,
 
             // Los filtros se devuelven a la pantalla para que los campos
             // conserven lo escrito después de recargar los resultados.
@@ -119,6 +134,8 @@ class HistorialInscripcionesController extends Controller
                 'search' => $search,
                 'estado' => $estado,
                 'evento' => $evento,
+                'facultad' => $facultad,
+                'programa' => $programa,
             ]
         ]);
     }
@@ -134,7 +151,7 @@ class HistorialInscripcionesController extends Controller
         // «findOrFail» devuelve un error 404 si el registro no existe, en
         // lugar de seguir con un valor vacío y reventar más adelante al
         // intentar leer una propiedad de la nada.
-        $inscripcion = EventoParticipante::with(['usuario', 'evento', 'evaluador'])
+        $inscripcion = EventoParticipante::paraGestion(auth()->user())->with(['usuario', 'evento', 'evaluador'])
             ->findOrFail($id);
 
         return Inertia::render('HistorialInscripciones/Show', [

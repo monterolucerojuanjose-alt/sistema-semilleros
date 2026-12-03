@@ -5,10 +5,10 @@
         <div class="py-6">
             <div class="mx-auto max-w-7xl sm:px-6 lg:px-8">
                 <div class="mb-8">
-                    <div class="flex items-center justify-between">
+                    <div class="flex flex-wrap items-start justify-between gap-4">
                         <div>
-                            <h1 class="text-3xl font-bold text-gray-900">Gestión de proyectos</h1>
-                            <p class="mt-2 text-gray-600">Administra y revisa los proyectos de investigación</p>
+                            <h1 class="text-2xl font-bold text-gray-900 sm:text-3xl">Gestión de proyectos</h1>
+                            <p v-if="isCoordinator && !isAdmin && auth.user.programa" class="mt-1 text-sm text-gray-600">Proyectos de {{ auth.user.programa }}</p>
                         </div>
                         <div class="flex space-x-3">
                             <Link
@@ -25,13 +25,14 @@
                     </div>
                 </div>
 
-                <div v-if="feedbackMessage" class="mb-6 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+                <div v-if="feedbackMessage" role="status" class="mb-6 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
                     {{ feedbackMessage }}
                 </div>
 
                 <div v-if="errorMessage" class="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
                     {{ errorMessage }}
                 </div>
+
 
                 <!-- Panorama general: cuenta TODO lo visible, no solo esta
                      página, y cada tarjeta filtra por su estado al pulsarla. -->
@@ -58,20 +59,22 @@
                     {{ resumen.autores === 1 ? 'estudiante' : 'estudiantes' }}.
                 </p>
 
-                <div class="mb-6 rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-                    <form @submit.prevent="applyFilters" class="grid grid-cols-1 gap-4 md:grid-cols-4">
+                <div class="mb-6 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
+                    <form @submit.prevent="applyFilters" class="grid grid-cols-1 gap-4" :class="facultades ? 'md:grid-cols-3 xl:grid-cols-6' : 'md:grid-cols-4'">
                         <div>
-                            <label class="mb-2 block text-sm font-medium text-gray-700">Buscar proyecto</label>
+                            <label for="buscar-proyecto" class="mb-2 block text-sm font-medium text-gray-700">Buscar proyecto</label>
                             <input
+                                id="buscar-proyecto"
                                 v-model="filters.search"
                                 type="text"
-                                placeholder="Buscar por título, resumen o autor…"
+                                placeholder="Buscar por título, código o integrante…"
                                 class="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500"
                             />
                         </div>
                         <div>
-                            <label class="mb-2 block text-sm font-medium text-gray-700">Estado</label>
+                            <label for="estado-proyecto" class="mb-2 block text-sm font-medium text-gray-700">Estado del proyecto</label>
                             <select
+                                id="estado-proyecto"
                                 v-model="filters.estado"
                                 class="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500"
                             >
@@ -82,9 +85,26 @@
                                 <option value="Rechazado">Rechazado</option>
                             </select>
                         </div>
-                        <div v-if="isAdmin || isCoordinator">
-                            <label class="mb-2 block text-sm font-medium text-gray-700">Semillero</label>
+                        <div v-if="facultades">
+                            <label for="facultad-proyecto" class="mb-2 block text-sm font-medium text-gray-700">Facultad</label>
+                            <select id="facultad-proyecto" v-model="filters.facultad" @change="filters.programa = ''; filters.semillero = ''; applyFilters()"
+                                class="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                <option value="">Todas las facultades</option>
+                                <option v-for="f in Object.keys(facultades)" :key="f" :value="f">{{ f }}</option>
+                            </select>
+                        </div>
+                        <div v-if="facultades">
+                            <label for="carrera-proyecto" class="mb-2 block text-sm font-medium text-gray-700">Carrera</label>
+                            <select id="carrera-proyecto" v-model="filters.programa" @change="filters.semillero = ''; applyFilters()"
+                                class="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                <option value="">Todas las carreras</option>
+                                <option v-for="c in carrerasDisponibles" :key="c" :value="c">{{ c }}</option>
+                            </select>
+                        </div>
+                        <div v-if="semilleros.length">
+                            <label for="semillero-proyecto" class="mb-2 block text-sm font-medium text-gray-700">Semillero</label>
                             <select
+                                id="semillero-proyecto"
                                 v-model="filters.semillero"
                                 class="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500"
                             >
@@ -113,7 +133,7 @@
                 </div>
 
                 <!-- Selector de forma de ver el listado -->
-                <div v-if="filteredProyectos.length > 0" class="mb-4 flex items-center justify-between gap-3">
+                <div v-if="filteredProyectos.length > 0" class="mb-4 flex flex-wrap items-center justify-between gap-3">
                     <p class="text-sm text-gray-600">
                         Mostrando {{ filteredProyectos.length }}
                         {{ filteredProyectos.length === 1 ? 'proyecto' : 'proyectos' }}
@@ -122,6 +142,7 @@
                     <div class="inline-flex rounded-lg border border-gray-200 bg-white p-1">
                         <button
                             type="button"
+                            :aria-pressed="vista === 'tarjetas'"
                             @click="cambiarVista('tarjetas')"
                             :class="[
                                 'rounded-md px-3 py-1.5 text-xs font-medium transition',
@@ -132,6 +153,7 @@
                         </button>
                         <button
                             type="button"
+                            :aria-pressed="vista === 'tabla'"
                             @click="cambiarVista('tabla')"
                             :class="[
                                 'rounded-md px-3 py-1.5 text-xs font-medium transition',
@@ -150,37 +172,45 @@
                             <thead class="bg-gray-50">
                                 <tr>
                                     <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">Proyecto</th>
-                                    <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">Estudiante</th>
+                                    <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">Equipo</th>
                                     <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">Semillero</th>
                                     <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">Estado</th>
-                                    <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">Registrado</th>
+                                    <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">Entregas</th>
                                     <th class="px-4 py-3"><span class="sr-only">Acciones</span></th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-gray-100 bg-white">
                                 <tr v-for="proyecto in filteredProyectos" :key="proyecto.id" class="transition-colors hover:bg-gray-50">
                                     <td class="px-4 py-3">
-                                        <p class="max-w-xs truncate text-sm font-medium text-gray-900" :title="proyecto.titulo">
+                                        <Link :href="route('proyectos.show', proyecto.id)"
+                                            class="block min-w-40 max-w-sm text-sm font-semibold text-gray-900 hover:text-indigo-700 hover:underline [overflow-wrap:anywhere]">
                                             {{ proyecto.titulo }}
-                                        </p>
+                                        </Link>
                                         <p class="font-mono text-xs text-gray-400">{{ proyecto.codigo }}</p>
                                     </td>
-                                    <td class="px-4 py-3 text-sm text-gray-700">{{ proyecto.autor?.name || 'Sin autor' }}</td>
-                                    <td class="max-w-[14rem] truncate px-4 py-3 text-sm text-gray-700" :title="proyecto.semillero?.nombre">
-                                        {{ proyecto.semillero?.nombre || 'Sin semillero' }}
+                                    <td class="px-4 py-3 text-sm text-gray-700">
+                                        <p>{{ proyecto.autor?.name || 'Sin autor' }}</p>
+                                        <p v-if="proyecto.coautores?.length" class="mt-1 text-xs text-gray-600">+{{ proyecto.coautores.length }} {{ proyecto.coautores.length === 1 ? 'coautor' : 'coautores' }}</p>
+                                    </td>
+                                    <td class="max-w-[14rem] px-4 py-3 text-sm text-gray-700">
+                                        <p class="[overflow-wrap:anywhere]">{{ proyecto.semillero?.nombre || 'Sin semillero' }}</p>
+                                        <p v-if="proyecto.semillero?.programa" class="mt-1 text-xs text-gray-600">{{ proyecto.semillero.programa }}</p>
                                     </td>
                                     <td class="px-4 py-3">
-                                        <span :class="getEstadoBadgeClass(proyecto.estado)" class="rounded-full px-2.5 py-1 text-xs font-medium">
+                                        <span :class="getEstadoBadgeClass(proyecto.estado)" class="inline-block rounded-full px-2.5 py-1 text-xs font-medium">
                                             {{ proyecto.estado }}
                                         </span>
                                     </td>
-                                    <td class="whitespace-nowrap px-4 py-3 text-sm text-gray-500">{{ formatDate(proyecto.created_at) }}</td>
+                                    <td class="whitespace-nowrap px-4 py-3 text-sm text-gray-700">
+                                        <p>{{ etiquetaEntrega(proyecto) }}</p>
+                                        <p v-if="proyecto.ultima_version" class="mt-1 text-xs text-gray-600">{{ formatDate(proyecto.ultima_version.created_at) }}</p>
+                                    </td>
                                     <td class="whitespace-nowrap px-4 py-3 text-right">
                                         <Link
                                             :href="route('proyectos.show', proyecto.id)"
                                             class="text-sm font-medium text-blue-600 hover:text-blue-800"
                                         >
-                                            Ver
+                                            Ver proyecto
                                         </Link>
                                     </td>
                                 </tr>
@@ -189,69 +219,71 @@
                     </div>
                 </div>
 
-                <div v-if="filteredProyectos.length > 0 && vista === 'tarjetas'" class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+                <div v-else-if="filteredProyectos.length > 0" class="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
                     <div
                         v-for="proyecto in filteredProyectos"
                         :key="proyecto.id"
-                        class="tarjeta-interactiva animar-entrada group rounded-xl border border-gray-200 bg-white shadow-sm"
+                        class="animar-entrada flex min-w-0 flex-col rounded-xl border border-gray-200 bg-white shadow-sm"
                     >
-                        <div class="p-6">
-                            <div class="mb-4 flex items-start justify-between">
-                                <div class="min-w-0 flex-1">
-                                    <h3 class="line-clamp-2 text-lg font-semibold text-gray-900 transition-colors duration-200 group-hover:text-blue-600">
-                                        {{ proyecto.titulo }}
-                                    </h3>
-                                    <p class="mt-1 text-sm text-gray-500">{{ proyecto.codigo }}</p>
-                                </div>
-                                <span :class="getEstadoBadgeClass(proyecto.estado)" class="rounded-full px-3 py-1 text-xs font-medium">
+                        <div class="flex flex-1 flex-col p-4 sm:p-5">
+                            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                                <p class="text-xs font-medium text-gray-600">{{ proyecto.codigo }}</p>
+                                <span :class="getEstadoBadgeClass(proyecto.estado)" class="rounded-full px-2.5 py-1 text-xs font-medium">
                                     {{ proyecto.estado }}
                                 </span>
                             </div>
+                            <h3 class="mb-4 text-lg font-semibold leading-snug text-gray-900 [overflow-wrap:anywhere]">
+                                <Link :href="route('proyectos.show', proyecto.id)" class="hover:text-indigo-700 hover:underline">{{ proyecto.titulo }}</Link>
+                            </h3>
 
                             <div class="mb-4 space-y-2">
-                                <div class="flex items-center text-sm text-gray-500">
-                                    <svg class="mr-2 h-4 w-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                                    </svg>
-                                    <span class="font-medium">{{ proyecto.autor?.name || 'N/A' }}</span>
-                                </div>
-                                <div class="flex items-center text-sm text-gray-500">
-                                    <svg class="mr-2 h-4 w-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <div class="flex items-start text-sm text-gray-600">
+                                    <svg aria-hidden="true" class="mr-2 mt-0.5 h-4 w-4 shrink-0 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
                                     </svg>
-                                    <span>{{ proyecto.semillero?.nombre || 'N/A' }}</span>
+                                    <div class="min-w-0 [overflow-wrap:anywhere]">
+                                        <p>{{ proyecto.semillero?.nombre || 'Sin semillero' }}</p>
+                                        <p v-if="proyecto.semillero?.programa" class="text-xs text-gray-600">{{ proyecto.semillero.programa }}</p>
+                                    </div>
+                                </div>
+                                <div class="rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-700">
+                                    <p class="font-semibold">Equipo</p>
+                                    <p class="mt-0.5 [overflow-wrap:anywhere]">
+                                        {{ proyecto.autor?.name || 'Sin autor' }}<template v-for="coautor in proyecto.coautores?.slice(0, 2)" :key="coautor.id">, {{ coautor.name }}</template>
+                                        <template v-if="proyecto.coautores?.length > 2"> +{{ proyecto.coautores.length - 2 }} más</template>
+                                    </p>
                                 </div>
                             </div>
 
                             <p class="line-clamp-3 mb-4 break-words text-sm text-gray-600">{{ proyecto.resumen }}</p>
 
-                            <div class="mb-4 flex justify-between text-sm text-gray-500">
+                            <div class="mb-3 mt-auto flex flex-wrap justify-between gap-2 border-t border-gray-100 pt-3 text-sm text-gray-600">
                                 <div class="flex items-center">
                                     <svg class="mr-1 h-4 w-4 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                                     </svg>
-                                    {{ proyecto.versiones?.length || 0 }} versiones
+                                    {{ etiquetaEntrega(proyecto) }}
                                 </div>
-                                <div class="flex items-center">
+                                <div v-if="proyecto.ultima_version" class="flex items-center">
                                     <svg class="mr-1 h-4 w-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                                     </svg>
-                                    {{ formatDate(proyecto.created_at) }}
+                                    Última · {{ formatDate(proyecto.ultima_version.created_at) }}
                                 </div>
                             </div>
 
-                            <div class="flex space-x-2">
+                            <div class="flex flex-wrap gap-2">
                                 <Link
                                     :href="route('proyectos.show', proyecto.id)"
-                                    class="flex-1 rounded-md bg-blue-600 px-3 py-2 text-center text-sm font-medium text-white transition-colors duration-200 hover:bg-blue-700"
+                                    class="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg bg-indigo-600 px-3 text-center text-sm font-semibold text-white hover:bg-indigo-700"
                                 >
-                                    Ver Detalles
+                                    Ver proyecto
                                 </Link>
 
                                 <Link
                                     v-if="canEdit(proyecto)"
                                     :href="route('proyectos.edit', proyecto.id)"
-                                    class="rounded-md bg-yellow-600 px-3 py-2 text-sm font-medium text-white transition-colors duration-200 hover:bg-yellow-700"
+                                    class="inline-flex min-h-11 items-center rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 hover:bg-gray-50"
                                 >
                                     Editar
                                 </Link>
@@ -259,7 +291,7 @@
                                 <button
                                     v-if="canDelete(proyecto)"
                                     @click="confirmDeleteProject(proyecto.id, proyecto.titulo)"
-                                    class="rounded-md bg-red-600 px-3 py-2 text-sm font-medium text-white transition-colors duration-200 hover:bg-red-700"
+                                    class="min-h-11 rounded-lg px-3 text-sm font-medium text-red-700 hover:bg-red-50"
                                 >
                                     Eliminar
                                 </button>
@@ -268,7 +300,7 @@
                     </div>
                 </div>
 
-                <div v-else class="py-12 text-center">
+                <div v-else class="rounded-xl border border-dashed border-gray-300 bg-white px-5 py-12 text-center shadow-sm">
                     <div class="text-gray-500">
                         <svg class="mx-auto mb-4 h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -287,7 +319,7 @@
                     </div>
                 </div>
 
-                <div v-if="proyectos && proyectos.links" class="mt-8">
+                <div v-if="proyectos?.last_page > 1" class="mt-8">
                     <nav class="flex items-center justify-between">
                         <div class="flex flex-1 justify-between sm:hidden">
                             <Link
@@ -348,13 +380,15 @@
 </template>
 
 <script setup>
+import { confirmarAccion } from '@/utils/confirmacion';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 const props = defineProps({
     proyectos: Object,
     semilleros: Array,
+    facultades: { type: Object, default: null },
     filters: Object,
     auth: Object,
     // Totales por estado de todo lo visible, no solo de la página actual.
@@ -368,18 +402,26 @@ const props = defineProps({
     },
 });
 
-const filters = ref({
-    search: props.filters?.search || '',
-    estado: props.filters?.estado || '',
-    semillero: props.filters?.semillero || '',
-});
+const filters = ref({});
+watch(() => props.filters, (filtros) => {
+    filters.value = {
+        search: filtros?.search || '',
+        estado: filtros?.estado || '',
+        semillero: filtros?.semillero || '',
+        facultad: filtros?.facultad || '',
+        programa: filtros?.programa || '',
+    };
+}, { immediate: true });
+const carrerasDisponibles = computed(() => (props.facultades
+    ? (filters.value.facultad ? props.facultades[filters.value.facultad] ?? [] : Object.values(props.facultades).flat())
+    : []));
 
 const feedbackMessage = ref(props.flash?.success || '');
 const errorMessage = ref('');
 
 const isAdmin = computed(() => props.auth?.user?.roles?.some((role) => role.name === 'Administrador'));
 const isCoordinator = computed(() => props.auth?.user?.roles?.some((role) => role.name === 'Coordinador'));
-const hasActiveFilters = computed(() => Boolean(filters.value.search || filters.value.estado || filters.value.semillero));
+const hasActiveFilters = computed(() => Boolean(filters.value.search || filters.value.estado || filters.value.semillero || filters.value.facultad || filters.value.programa));
 
 /**
  * Forma de ver el listado: tarjetas (3 por fila) o tabla compacta.
@@ -422,32 +464,12 @@ const filtrarPorEstado = (estado) => {
     applyFilters();
 };
 
-const filteredProyectos = computed(() => {
-    if (isAdmin.value || isCoordinator.value) {
-        return props.proyectos?.data || [];
-    }
+const filteredProyectos = computed(() => props.proyectos?.data ?? []);
 
-    if (!props.proyectos?.data) {
-        return [];
-    }
-
-    let proyectos = props.proyectos.data;
-
-    if (filters.value.search) {
-        const query = filters.value.search.toLowerCase();
-        proyectos = proyectos.filter((proyecto) =>
-            proyecto.titulo.toLowerCase().includes(query)
-            || proyecto.codigo.toLowerCase().includes(query)
-            || proyecto.autor?.name?.toLowerCase().includes(query)
-        );
-    }
-
-    if (filters.value.estado) {
-        proyectos = proyectos.filter((proyecto) => proyecto.estado === filters.value.estado);
-    }
-
-    return proyectos;
-});
+const etiquetaEntrega = ({ versiones_count: total }) => {
+    if (total === 0) return 'Sin entregas';
+    return total === 1 ? '1 entrega' : `${total} entregas`;
+};
 
 const applyFilters = () => {
     router.get(route('proyectos.index'), filters.value, {
@@ -489,8 +511,13 @@ const canDelete = (proyecto) => {
     return proyecto.autor_id === user.id;
 };
 
-const confirmDeleteProject = (proyectoId, titulo) => {
-    if (confirm(`¿Estás seguro de que quieres eliminar el proyecto «${titulo}»?\n\nEsta acción no se puede deshacer y eliminará todas las versiones del proyecto.`)) {
+const confirmDeleteProject = async (proyectoId, titulo) => {
+    if (await confirmarAccion({
+        titulo: 'Eliminar proyecto',
+        mensaje: `Se eliminará «${titulo}» junto con todas sus versiones. Esta acción no se puede deshacer.`,
+        accion: 'Eliminar proyecto',
+        peligrosa: true,
+    })) {
         deleteProject(proyectoId);
     }
 };
@@ -521,6 +548,8 @@ const clearFilters = () => {
         search: '',
         estado: '',
         semillero: '',
+        facultad: '',
+        programa: '',
     };
     applyFilters();
 };

@@ -2,11 +2,15 @@
 
 namespace App\Models;
 
+use App\Support\CatalogosEvento;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\MySqlConnection;
+use Illuminate\Support\Collection;
 
 /**
  * ============================================================================
@@ -32,13 +36,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * @property string $titulo
  * @property string $descripcion
  * @property string $imagen        Ruta de la imagen de portada.
- * @property float  $precio        Costo de inscripción; 0 si es gratuito.
+ * @property float  $precio        Tarifa general de eventos anteriores o la menor de sus modalidades.
  * @property \Carbon\Carbon $fecha_inicio
  * @property \Carbon\Carbon $fecha_fin
  * @property string $ubicacion
  * @property int    $cupo_maximo   Límite de asistentes; vacío = sin límite.
  * @property string $estado        Estado fijado a mano.
  * @property int    $creado_por
+ * @property list<string>|null $facultades_permitidas
+ * @property list<array{modalidad: string, precio: float|null, enlace_pago: string|null}>|null $modalidades_participacion
  *
  * @property-read int|null $cupos_disponibles   Plazas libres.
  * @property-read string   $estado_dinamico     Estado real según las fechas.
@@ -79,7 +85,12 @@ class Evento extends Model
         'cupo_maximo',
         'estado',
         'creado_por',
+        'facultades_permitidas',
+        'modalidades_participacion',
+        'nota_aprobatoria',
     ];
+
+    protected $hidden = ['modalidades_participacion'];
 
     /**
      * Conversión automática de tipos de cada campo.
@@ -95,7 +106,69 @@ class Evento extends Model
         'precio' => 'decimal:2',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
+        'facultades_permitidas' => 'array',
+        'modalidades_participacion' => 'array',
+        'nota_aprobatoria' => 'float',
     ];
+
+    public function opcionesParticipacion(): array
+    {
+        return $this->modalidades_participacion ?? array_map(fn (string $modalidad) => [
+            'modalidad' => $modalidad,
+            'precio' => $this->precio > 0 ? (float) $this->precio : null,
+            'enlace_pago' => null,
+        ], CatalogosEvento::MODALIDADES);
+    }
+
+    /**
+     * Precio y enlace de pago de una modalidad concreta del evento, o null si
+     * el evento ya no ofrece esa modalidad. Lo usa «Mis inscripciones» para
+     * avisar al estudiante cuánto debe pagar y dónde.
+     *
+     * @return array{modalidad: string, precio: float|null, enlace_pago: string|null}|null
+     */
+    public function opcionParaModalidad(?string $modalidad): ?array
+    {
+        foreach ($this->opcionesParticipacion() as $opcion) {
+            if ($opcion['modalidad'] === $modalidad) {
+                return $opcion;
+            }
+        }
+
+        return null;
+    }
+
+    public function scopeVisiblesPara(Builder $query, User $user): Builder
+    {
+        if ($user->hasRole(['Administrador', 'Coordinador'])) {
+            return $query;
+        }
+
+        return $query->where(function (Builder $eventos) use ($user) {
+            $eventos->whereNull('facultades_permitidas');
+
+            if ($user->facultad === null) {
+                return;
+            }
+
+            $eventos->orWhereJsonContains('facultades_permitidas', $user->facultad);
+
+            $conexion = $eventos->getConnection();
+            if ($conexion instanceof MySqlConnection && $conexion->isMaria()) {
+                // MariaDB 10.4 distingue las tildes literales de sus escapes JSON.
+                // El cast de Eloquent puede guardar los nombres con esos escapes.
+                $eventos->orWhereRaw('JSON_CONTAINS(facultades_permitidas, ?) = 1', [
+                    json_encode($user->facultad, JSON_THROW_ON_ERROR),
+                ]);
+            }
+        });
+    }
+
+    public function admiteFacultad(?string $facultad): bool
+    {
+        return $this->facultades_permitidas === null
+            || in_array($facultad, $this->facultades_permitidas, true);
+    }
 
     /**
      * Usuario que creó el evento.
@@ -115,6 +188,38 @@ class Evento extends Model
     public function participantes(): HasMany
     {
         return $this->hasMany(EventoParticipante::class);
+    }
+
+    public function rubricas(): HasMany
+    {
+        return $this->hasMany(Rubrica::class);
+    }
+
+    public function rubricasParaEvaluar(): Collection
+    {
+        $rubricas = $this->rubricas()->with('criterios')->orderBy('id')->get();
+        $principal = $rubricas->firstWhere('es_principal', true);
+        if ($principal) {
+            return $principal->completa ? collect([$principal]) : collect();
+        }
+
+        $vigentes = $rubricas->filter->completa->unique('modalidad')->values();
+        if ($vigentes->contains('modalidad', null)) {
+            return $vigentes;
+        }
+
+        $general = Rubrica::with('criterios')
+            ->whereNull('evento_id')->whereNull('modalidad')->whereNull('es_principal')
+            ->orderBy('id')->get()->first(fn (Rubrica $rubrica) => $rubrica->completa);
+
+        return $general ? $vigentes->push($general) : $vigentes;
+    }
+
+    public function rubricaParaModalidad(?string $modalidad): ?Rubrica
+    {
+        $rubricas = $this->rubricasParaEvaluar();
+
+        return $rubricas->firstWhere('modalidad', $modalidad) ?? $rubricas->firstWhere('modalidad', null);
     }
 
     /**
@@ -297,6 +402,19 @@ class Evento extends Model
 
         // Paso 4: todavía no ha comenzado.
         return 'activo';
+    }
+
+    public function ventanaEvaluacion(): string
+    {
+        $ahora = now();
+        if ($this->estado !== 'activo' || ($this->fecha_fin && $ahora >= $this->fecha_fin)) {
+            return 'cerrada';
+        }
+        if (! $this->fecha_fin) {
+            return 'sin_fecha_fin';
+        }
+
+        return $ahora < $this->fecha_inicio ? 'pendiente' : 'abierta';
     }
 
     /**

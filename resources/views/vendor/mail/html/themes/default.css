@@ -1,19 +1,27 @@
+/*
+ * Tema de los correos del Sistema de Semilleros (corrección 2 de los jurados).
+ *
+ * Imagen de la Universidad Mariana: azul institucional #004E9D (tomado del
+ * logo oficial), fondo gris muy claro y tarjeta blanca. Laravel convierte
+ * estas reglas en estilos en línea al enviar el correo, porque la mayoría de
+ * clientes (Gmail, Outlook) ignoran las hojas de estilo.
+ */
+
 /* Base */
 
 body,
 body *:not(html):not(style):not(br):not(tr):not(code) {
     box-sizing: border-box;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif,
-        'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol';
+    font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
     position: relative;
 }
 
 body {
     -webkit-text-size-adjust: none;
-    background-color: #ffffff;
-    color: #718096;
+    background-color: #eef3f9;
+    color: #334155;
     height: 100%;
-    line-height: 1.4;
+    line-height: 1.5;
     margin: 0;
     padding: 0;
     width: 100% !important;
@@ -23,29 +31,30 @@ p,
 ul,
 ol,
 blockquote {
-    line-height: 1.4;
+    line-height: 1.6;
     text-align: left;
 }
 
 a {
-    color: #4f46e5;
+    color: #004E9D;
 }
 
 a img {
     border: none;
 }
 
-/* Typography */
+/* Tipografía */
 
 h1 {
-    color: #3d4852;
-    font-size: 18px;
+    color: #0b2e5c;
+    font-size: 20px;
     font-weight: bold;
     margin-top: 0;
     text-align: left;
 }
 
 h2 {
+    color: #0b2e5c;
     font-size: 16px;
     font-weight: bold;
     margin-top: 0;
@@ -53,6 +62,7 @@ h2 {
 }
 
 h3 {
+    color: #0b2e5c;
     font-size: 14px;
     font-weight: bold;
     margin-top: 0;
@@ -60,10 +70,11 @@ h3 {
 }
 
 p {
-    font-size: 16px;
-    line-height: 1.5em;
+    font-size: 15px;
+    line-height: 1.6em;
     margin-top: 0;
     text-align: left;
+    color: #334155;
 }
 
 p.sub {
@@ -74,13 +85,13 @@ img {
     max-width: 100%;
 }
 
-/* Layout */
+/* Estructura */
 
 .wrapper {
     -premailer-cellpadding: 0;
     -premailer-cellspacing: 0;
     -premailer-width: 100%;
-    background-color: #edf2f7;
+    background-color: #eef3f9;
     margin: 0;
     padding: 0;
     width: 100%;
@@ -95,37 +106,50 @@ img {
     width: 100%;
 }
 
-/* Header */
+/* Encabezado: franja azul y logo sobre blanco */
 
 .header {
-    padding: 28px 0 22px;
+    padding: 28px 0 0 0;
     text-align: center;
 }
 
 .header a {
-    color: #1e1b4b;
-    font-size: 19px;
-    font-weight: bold;
+    display: inline-block;
     text-decoration: none;
 }
 
-/* Logo */
-
-.logo {
-    height: 75px;
-    max-height: 75px;
-    width: 75px;
+.header-card {
+    background-color: #ffffff;
+    border-top: 6px solid #004E9D;
+    border-radius: 10px 10px 0 0;
+    width: 570px;
 }
 
-/* Body */
+.header-logo {
+    padding: 26px 24px 18px 24px;
+    text-align: center;
+}
+
+.header-subtitulo {
+    color: #004E9D;
+    font-size: 12px;
+    font-weight: bold;
+    letter-spacing: 1.5px;
+    padding: 0 24px 18px 24px;
+    text-align: center;
+    text-transform: uppercase;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+/* Cuerpo */
 
 .body {
     -premailer-cellpadding: 0;
     -premailer-cellspacing: 0;
     -premailer-width: 100%;
-    background-color: #edf2f7;
-    border-bottom: 1px solid #edf2f7;
-    border-top: 1px solid #edf2f7;
+    background-color: #eef3f9;
+    border-bottom: 1px solid #eef3f9;
+    border-top: 1px solid #eef3f9;
     margin: 0;
     padding: 0;
     width: 100%;
@@ -136,34 +160,33 @@ img {
     -premailer-cellspacing: 0;
     -premailer-width: 570px;
     background-color: #ffffff;
-    border-color: #e8e5ef;
-    border-top: 4px solid #4f46e5;
-    border-radius: 12px;
-    border-width: 1px;
-    box-shadow: 0 2px 0 rgba(0, 0, 150, 0.025), 2px 4px 0 rgba(0, 0, 150, 0.015);
+    border-color: #e2e8f0;
+    border-radius: 0 0 10px 10px;
+    border-width: 0 1px 1px 1px;
+    box-shadow: 0 4px 14px rgba(0, 78, 157, 0.08);
     margin: 0 auto;
     padding: 0;
     width: 570px;
-    overflow: hidden;
 }
 
 .inner-body a {
     word-break: break-all;
 }
 
-/* Subcopy */
+/* Bloque «Si el botón no funciona…» */
 
 .subcopy {
-    border-top: 1px solid #e8e5ef;
+    border-top: 1px solid #e2e8f0;
     margin-top: 25px;
     padding-top: 25px;
 }
 
 .subcopy p {
-    font-size: 14px;
+    font-size: 12px;
+    color: #64748b;
 }
 
-/* Footer */
+/* Pie */
 
 .footer {
     -premailer-cellpadding: 0;
@@ -176,17 +199,17 @@ img {
 }
 
 .footer p {
-    color: #b0adc5;
+    color: #64748b;
     font-size: 12px;
     text-align: center;
 }
 
 .footer a {
-    color: #b0adc5;
+    color: #004E9D;
     text-decoration: underline;
 }
 
-/* Tables */
+/* Tablas */
 
 .table table {
     -premailer-cellpadding: 0;
@@ -197,13 +220,14 @@ img {
 }
 
 .table th {
-    border-bottom: 1px solid #edeff2;
+    border-bottom: 1px solid #e2e8f0;
     margin: 0;
     padding-bottom: 8px;
+    color: #0b2e5c;
 }
 
 .table td {
-    color: #74787e;
+    color: #334155;
     font-size: 15px;
     line-height: 18px;
     margin: 0;
@@ -215,7 +239,7 @@ img {
     padding: 32px;
 }
 
-/* Buttons */
+/* Botones */
 
 .action {
     -premailer-cellpadding: 0;
@@ -235,51 +259,52 @@ img {
     display: inline-block;
     overflow: hidden;
     text-decoration: none;
-    font-weight: 600;
+    font-weight: bold;
+    font-size: 15px;
 }
 
 .button-blue,
 .button-primary {
-    background-color: #4f46e5;
-    border-bottom: 8px solid #4f46e5;
-    border-left: 18px solid #4f46e5;
-    border-right: 18px solid #4f46e5;
-    border-top: 8px solid #4f46e5;
+    background-color: #004E9D;
+    border-bottom: 12px solid #004E9D;
+    border-left: 28px solid #004E9D;
+    border-right: 28px solid #004E9D;
+    border-top: 12px solid #004E9D;
 }
 
 .button-green,
 .button-success {
-    background-color: #059669;
-    border-bottom: 8px solid #059669;
-    border-left: 18px solid #059669;
-    border-right: 18px solid #059669;
-    border-top: 8px solid #059669;
+    background-color: #15803d;
+    border-bottom: 12px solid #15803d;
+    border-left: 28px solid #15803d;
+    border-right: 28px solid #15803d;
+    border-top: 12px solid #15803d;
 }
 
 .button-red,
 .button-error {
-    background-color: #e53e3e;
-    border-bottom: 8px solid #e53e3e;
-    border-left: 18px solid #e53e3e;
-    border-right: 18px solid #e53e3e;
-    border-top: 8px solid #e53e3e;
+    background-color: #b91c1c;
+    border-bottom: 12px solid #b91c1c;
+    border-left: 28px solid #b91c1c;
+    border-right: 28px solid #b91c1c;
+    border-top: 12px solid #b91c1c;
 }
 
-/* Panels */
+/* Recuadro destacado */
 
 .panel {
-    border-left: #2d3748 solid 4px;
+    border-left: #004E9D solid 4px;
     margin: 21px 0;
 }
 
 .panel-content {
-    background-color: #edf2f7;
-    color: #718096;
+    background-color: #eef5fc;
+    color: #334155;
     padding: 16px;
 }
 
 .panel-content p {
-    color: #718096;
+    color: #334155;
 }
 
 .panel-item {
@@ -291,7 +316,7 @@ img {
     padding-bottom: 0;
 }
 
-/* Utilities */
+/* Utilidades */
 
 .break-all {
     word-break: break-all;

@@ -56,7 +56,10 @@ class Rubrica extends Model
         'descripcion',
         'evento_id',
         'modalidad',
+        'es_principal',
     ];
+
+    protected $casts = ['es_principal' => 'boolean'];
 
     /**
      * Sin esto, «total_pesos» y «completa» sólo existían en el PHP: nunca
@@ -76,6 +79,12 @@ class Rubrica extends Model
     public function criterios(): HasMany
     {
         return $this->hasMany(CriterioRubrica::class);
+    }
+
+    public function reemplazarCriterios(array $criterios): void
+    {
+        $this->criterios()->delete();
+        $this->criterios()->createMany($criterios);
     }
 
     /**
@@ -99,30 +108,6 @@ class Rubrica extends Model
     public function evento(): BelongsTo
     {
         return $this->belongsTo(Evento::class);
-    }
-
-    /**
-     * Filtro reutilizable: rúbricas utilizables para calificar una propuesta
-     * de un evento y una modalidad concretos.
-     *
-     * Prioriza las rúbricas específicas de ese evento+modalidad; si no hay
-     * ninguna, incluye también las genéricas (sin evento ni modalidad
-     * asignados) como respaldo, para no dejar al jurado sin ninguna opción.
-     *
-     * @param  \Illuminate\Database\Eloquent\Builder  $query  Consulta en curso.
-     * @param  int|null     $eventoId    Evento de la propuesta a calificar.
-     * @param  string|null  $modalidad   Modalidad de la propuesta a calificar.
-     * @return \Illuminate\Database\Eloquent\Builder Consulta con el filtro aplicado.
-     */
-    public function scopeParaEventoYModalidad($query, ?int $eventoId, ?string $modalidad)
-    {
-        return $query->where(function ($q) use ($eventoId, $modalidad) {
-            $q->where(function ($q2) use ($eventoId, $modalidad) {
-                $q2->where('evento_id', $eventoId)->where('modalidad', $modalidad);
-            })->orWhere(function ($q2) {
-                $q2->whereNull('evento_id')->whereNull('modalidad');
-            });
-        });
     }
 
     /**

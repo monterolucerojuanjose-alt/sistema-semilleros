@@ -50,10 +50,23 @@
                                     required
                                     maxlength="255"
                                     class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                    placeholder="Ej: juan.perez@ejemplo.com"
+                                    :placeholder="`juan.perez${dominio}`"
                                 />
+                                <p v-if="form.email !== user.email" class="mt-1 text-xs text-gray-600">
+                                    La nueva dirección debe terminar en {{ dominio }} y requerirá confirmación.
+                                </p>
                                 <div v-if="form.errors.email" class="text-red-600 text-sm mt-1">{{ form.errors.email }}</div>
                             </div>
+
+                            <SelectorFacultadPrograma
+                                v-model:facultad="form.facultad"
+                                v-model:programa="form.programa"
+                                :facultades="facultades"
+                                :errores="form.errors"
+                                :obligatorio="true"
+                                clase-etiqueta="block text-sm font-medium text-gray-700 mb-2"
+                                clase-select="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-50 disabled:text-gray-400"
+                            />
 
                             <!-- Rol -->
                             <div>
@@ -130,16 +143,21 @@
 <script setup>
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import SelectorFacultadPrograma from '@/Components/SelectorFacultadPrograma.vue';
 
 const props = defineProps({
     user: Object,
     roles: Array,
+    facultades: { type: Object, default: () => ({}) },
+    dominio: { type: String, required: true },
     auth: Object,
 });
 
 const form = useForm({
     name: props.user.name,
     email: props.user.email,
+    facultad: props.user.facultad ?? '',
+    programa: props.user.programa ?? '',
     role: props.user.roles && props.user.roles.length > 0 ? props.user.roles[0].name : '',
     estado: props.user.estado,
 });

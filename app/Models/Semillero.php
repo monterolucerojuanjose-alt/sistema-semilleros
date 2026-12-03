@@ -53,6 +53,8 @@ class Semillero extends Model
         'nombre',
         'descripcion',
         'linea_tematica',
+        'facultad',      // corrección 2: facultad dueña del semillero
+        'programa',      // opcional, dentro de esa facultad
         'tutor_id',
         'coordinador_id',
         'estado',
@@ -261,6 +263,44 @@ class Semillero extends Model
     public function scopeInactivos($query)
     {
         return $query->where('estado', 'inactivo');
+    }
+
+    /**
+     * Semilleros que un usuario puede ver (corrección 2 de los jurados).
+     *
+     * Administrador y jurado ven todas las facultades. El estudiante solo
+     * ve sus semilleros asignados. Los demás roles ven su facultad y sus
+     * semilleros propios.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder  $query
+     * @param  \App\Models\User  $usuario
+     */
+    public function scopeVisiblesPara($query, User $usuario)
+    {
+        if (\App\Policies\SemilleroPolicy::soloSemillerosInscritos($usuario)) {
+            return $query->whereHas('miembrosAprobados', fn ($miembros) => $miembros->whereKey($usuario->getKey()));
+        }
+        if (\App\Policies\SemilleroPolicy::soloSemillerosACargo($usuario)) {
+            return $query->where('tutor_id', $usuario->getKey());
+        }
+
+        if (\App\Policies\SemilleroPolicy::veTodasLasFacultades($usuario)) {
+            return $query;
+        }
+
+        // Los de su facultad, y además aquellos donde participa aunque sean
+        // de otra facultad (tutor, o integrante invitado por el coordinador).
+        $programa = \App\Policies\SemilleroPolicy::programaDelCoordinador($usuario);
+
+        return $query->where(function ($q) use ($usuario, $programa) {
+            $q->where(fn ($sector) => $sector
+                    ->where('facultad', $usuario->facultad ?? '__sin_facultad__')
+                    ->when($programa, fn ($p) => $p->where('programa', $programa)))
+              ->orWhere('tutor_id', $usuario->id)
+              ->orWhereHas('usuarios', fn ($u) => $u
+                  ->where('users.id', $usuario->id)
+                  ->where('semillero_user.estado_solicitud', 'aprobado'));
+        });
     }
 
     /**

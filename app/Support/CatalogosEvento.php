@@ -46,4 +46,25 @@ class CatalogosEvento
         'Ingeniería',
         'Lingüística, Artes y Letras',
     ];
+
+    /**
+     * Área de participación (OCDE) que corresponde a cada facultad de la
+     * Universidad Mariana. Con ella el área se llena sola al postular: un
+     * proyecto de un semillero de Ingeniería de Sistemas va a «Ingeniería».
+     *
+     * @var array<string, string>
+     */
+    public const AREA_POR_FACULTAD = [
+        'Ingeniería' => 'Ingeniería',
+        'Ciencias de la Salud' => 'Ciencias de la Salud',
+        'Ciencias Contables, Económicas y Administrativas' => 'Ciencias Sociales',
+        'Humanidades y Ciencias Sociales' => 'Ciencias Sociales',
+        'Educación' => 'Ciencias Humanas',
+    ];
+
+    /** Área OCDE de una facultad, o null si no se conoce la facultad. */
+    public static function areaParaFacultad(?string $facultad): ?string
+    {
+        return self::AREA_POR_FACULTAD[$facultad] ?? null;
+    }
 }

@@ -1,0 +1,125 @@
+{
+    "fuente": "https://sigiip.umariana.edu.co/PSemilleros/ (fichas /PSemilleros/Ver/N), resumido; Yachay no figura en el sitio.",
+    "semilleros": [
+        {
+            "nombre": "Alquimistas (SIENF1)",
+            "coordinador": "ricardo.jaramillo@umariana.edu.co",
+            "linea_tematica": "Investigación disciplinar en Enfermería",
+            "descripcion": "Semillero del programa de Enfermería, creado en 2003, que reúne a un profesor coordinador y a estudiantes para despertar la curiosidad y el espíritu investigativo frente a los problemas propios de la disciplina. Busca fortalecer la relación docente-estudiante, desarrollar competencias investigativas y generar conocimiento a partir de problemas de salud regionales, nacionales e internacionales. Apoya el trabajo de grado de sus integrantes y organiza eventos académicos. Se alinea con el ODS 3, Salud y bienestar."
+        },
+        {
+            "nombre": "Apei (SIEIN1)",
+            "coordinador": "john.villa@umariana.edu.co",
+            "linea_tematica": "Formación de Maestros",
+            "descripcion": "Semillero de la Licenciatura en Educación Infantil, constituido en 2020 y articulado al Grupo de Investigación FORMA de la Facultad de Educación. Reúne a estudiantes y docentes interesados en la educación infantil, la creatividad y la innovación pedagógica, y fomenta sus competencias investigativas a partir del estudio de la primera infancia. Desarrolla proyectos que integran creatividad e innovación en la práctica pedagógica."
+        },
+        {
+            "nombre": "Bagua (SIPSI1)",
+            "coordinador": "laurin.rengifo@umariana.edu.co",
+            "linea_tematica": "Salud y Bienestar en los Contextos; Sujeto, Contextos y Culturas",
+            "descripcion": "Semillero del programa de Psicología, constituido en junio de 2008 y vinculado a la Red Colombiana de Semilleros de Investigación (RedCOLSI). Forma a los estudiantes en investigación con un enfoque ético, crítico y reflexivo, orientado a necesidades sociales y académicas, y promueve su liderazgo investigativo. Trabaja temas como gestión del talento humano, bienestar organizacional, evaluación e intervención clínica, habilidades para la vida, conflicto armado, subjetividad y vínculo social, y construcción de pruebas psicológicas."
+        },
+        {
+            "nombre": "Dharma (SITEO1)",
+            "coordinador": "ginna.ardila@umariana.edu.co",
+            "linea_tematica": "Ocupación, Participación y Bienestar – Comunidad; Salud y Bienestar Humano Integral",
+            "descripcion": "Semillero del programa de Terapia Ocupacional que promueve la investigación desde la formación, siguiendo las líneas del Grupo de Investigación BIOH. Se guía por la responsabilidad, el trabajo en equipo, el liderazgo, la empatía y el compromiso, e impulsa el desarrollo académico y profesional de sus estudiantes mediante investigación aplicada a la salud, la educación y el bienestar ocupacional. Se alinea con el ODS 3, Salud y bienestar."
+        },
+        {
+            "nombre": "Elite – Entrepreneurship LEA (SIISI1)",
+            "coordinador": "javier.lopez@umariana.edu.co",
+            "linea_tematica": "Ingeniería, Informática y Computación",
+            "descripcion": "Semillero del programa de Ingeniería de Sistemas (Entrepreneurship, Learning, Investigation in Technology, Engineering), creado en 2004. Es un espacio de formación que fomenta el espíritu investigativo y emprendedor con un enfoque tecnológico e innovador para resolver problemas locales y regionales. Promueve el trabajo colaborativo y el emprendimiento de base tecnológica, con la meta de ser referente de emprendimientos tecnológicos en la región."
+        },
+        {
+            "nombre": "Eslum (SIREG1)",
+            "coordinador": "martha.ruiz@umariana.edu.co",
+            "linea_tematica": "Gestión de la Calidad en Salud; Salud y Bienestar Humano Integral",
+            "descripcion": "Semillero del programa de Tecnología en Regencia de Farmacia, creado en 2024. Busca formar una cultura investigativa y un compromiso con el saber en sus estudiantes, con competencias para el trabajo en equipo y el crecimiento personal y profesional. Incentiva la participación de los estudiantes, la inscripción de proyectos en eventos nacionales e internacionales y la articulación con otros semilleros y redes. Se alinea con los ODS 3 y 4."
+        },
+        {
+            "nombre": "Forma – Formación de Maestro (SIEPR1)",
+            "coordinador": "adriana.vera@umariana.edu.co",
+            "linea_tematica": "Formación de Maestros",
+            "descripcion": "Semillero de la Licenciatura en Educación Básica Primaria, creado en 2017. Fomenta procesos de investigación en los estudiantes con proyección a escenarios nacionales e internacionales, y construye conocimiento contextualizado sobre pedagogía, educación y comunicación. Busca mejorar los procesos educativos a partir de la lectura crítica de la realidad y de propuestas de intervención investigativa. Se alinea con los ODS 4, Educación de calidad, y 5, Igualdad de género."
+        },
+        {
+            "nombre": "GEAN – Grupo Emprendedor de Administración de Negocios Internacionales (SIANI1)",
+            "coordinador": "nubia.gonzalez@umariana.edu.co",
+            "linea_tematica": "Desarrollo Empresarial y Económico",
+            "descripcion": "Semillero del programa de Administración de Negocios Internacionales, creado en 2007. Fomenta el espíritu investigativo a través de proyectos de negocio e investigaciones administrativas, económicas y sociales en un contexto globalizado, con un enfoque práctico y emprendedor. Aspira a consolidarse como un grupo de investigadores reconocido a nivel regional, nacional e internacional."
+        },
+        {
+            "nombre": "Kivnon (SIFIS1)",
+            "coordinador": "eliana.delgado@umariana.edu.co",
+            "linea_tematica": "Intervención Fisioterapéutica en el Ciclo Vital",
+            "descripcion": "Semillero del programa de Fisioterapia, creado en 2012, que despierta el interés por investigar el objeto de estudio de la fisioterapia: el movimiento corporal humano y su relación con la calidad de vida. En los últimos años más de cien estudiantes han participado, presentando investigaciones en eventos institucionales, regionales y nacionales. Forma cultura investigativa y competencias de trabajo en equipo. Se alinea con el ODS 3, Salud y bienestar."
+        },
+        {
+            "nombre": "Mind (SIMER1)",
+            "coordinador": "jose.araujo@umariana.edu.co",
+            "linea_tematica": "Ciencia, Educación y Cultura para el Desarrollo",
+            "descripcion": "Semillero del programa de Mercadeo, creado en 2017 y enfocado en la excelencia académica y el desarrollo profesional de sus integrantes. Fomenta el desarrollo científico en mercadeo mediante investigación aplicada y colaboración interdisciplinaria, y fortalece las competencias investigativas de los estudiantes para participar en escenarios institucionales, regionales, nacionales e internacionales."
+        },
+        {
+            "nombre": "Quimera (SICON1)",
+            "coordinador": "ana.ceron@umariana.edu.co",
+            "linea_tematica": "Ciencias de Gestión",
+            "descripcion": "Semillero del programa de Contaduría Pública, creado en 2004, que asume la responsabilidad social desde la investigación. Estudia la realidad contable en su interacción con el medio empresarial y social, y analiza el contexto regional para impulsar proyectos de investigación contable que beneficien al departamento. Desarrolla una actitud positiva hacia la investigación y la lectura crítica de la información contable."
+        },
+        {
+            "nombre": "Roentgen (SIRAD1)",
+            "coordinador": "giovanny.jurado@umariana.edu.co",
+            "linea_tematica": "Gestión de la Calidad en Salud; Tecnología, Innovación Digital e Inclusión Social; Salud y Bienestar Humano Integral",
+            "descripcion": "Semillero del programa de Tecnología en Radiodiagnóstico y Radioterapia, creado en 2014. Es un espacio académico que fortalece la cultura investigativa y el pensamiento crítico con valores franciscanos y marianos, centrado en problemas de salud relacionados con el diagnóstico por imágenes y la radioterapia. Desarrolla habilidades de investigación cualitativa y cuantitativa e integra la teoría con la práctica profesional."
+        },
+        {
+            "nombre": "SICEIN – Semillero de Investigación con Espíritu Innovador para la Nutrición (SIND1)",
+            "coordinador": "diana.andrade@umariana.edu.co",
+            "linea_tematica": "Nutrición, alimentación y salud pública",
+            "descripcion": "Semillero del programa de Nutrición y Dietética, nacido de la iniciativa de estudiantes interesados en fortalecer la investigación del programa. Forma jóvenes investigadores en el enfoque disciplinar de la nutrición y desarrolla investigación, emprendimiento y divulgación de resultados sobre problemas nutricionales, con proyectos que buscan mejorar la salud de la población. Se alinea con los ODS 2, 3 y 12."
+        },
+        {
+            "nombre": "SICS – Semillero de Investigación de Comunicación Social (SICOM1)",
+            "coordinador": "john.rodriguez@umariana.edu.co",
+            "linea_tematica": "Comunicación, Cultura y Política; Posacuerdo, Violencia y Construcción de Paz; Tecnología, Innovación Digital e Inclusión Social",
+            "descripcion": "Semillero del programa de Comunicación Social, creado en 2018, que acoge a estudiantes de distintos semestres para iniciar su formación en investigación académica a partir de sus temas de interés. Forma estudiantes capaces de comprender los fenómenos sociales desde una perspectiva humanista y crítica, y genera proyectos de reflexión-acción sobre problemáticas concretas. Se alinea con el ODS 4, Educación de calidad."
+        },
+        {
+            "nombre": "SINDATRONIC – Semillero de Investigación de Ingeniería Mecatrónica (SIIME1)",
+            "coordinador": "fausto.escobar@umariana.edu.co",
+            "linea_tematica": "Desarrollo Mecatrónico; Tecnología, Innovación Digital e Inclusión Social",
+            "descripcion": "Semillero del programa de Ingeniería Mecatrónica, creado en 2019 como estrategia de formación investigativa desde los primeros semestres. Fomenta la investigación interdisciplinaria, la innovación y el desarrollo tecnológico, con soluciones en electrónica, mecánica, control y automatización a necesidades reales del entorno, y promueve la divulgación de sus resultados."
+        },
+        {
+            "nombre": "SIIDEP – Semillero de Investigación, Innovación y Desarrollo de Procesos (SIIPR1)",
+            "coordinador": "rafael.hernandez@umariana.edu.co",
+            "linea_tematica": "Innovación, Diseño y Optimización de Procesos",
+            "descripcion": "Semillero del programa de Ingeniería de Procesos, creado en 2014, que fomenta el espíritu investigativo a partir de la discusión de problemáticas del sector productivo de Nariño. Abre espacios extracurriculares para formar jóvenes investigadores en ciencia y tecnología y concretar ideas en proyectos que mejoren las condiciones de desarrollo de la región. Se alinea con el ODS 12, uso eficiente de los recursos."
+        },
+        {
+            "nombre": "Iussum (SIDER1)",
+            "coordinador": "ayda.alvarado@umariana.edu.co",
+            "linea_tematica": "Derecho Público y Pluralismo Jurídico; Problemas Contemporáneos de la Práctica Jurídica; Posacuerdo, Violencia y Construcción de Paz",
+            "descripcion": "Semillero del programa de Derecho, creado en 2014, que promueve en los estudiantes de pregrado actitudes y aptitudes para la investigación jurídica y sociojurídica con una perspectiva crítica y propositiva. Desarrolla investigación formativa en distintas ramas del derecho y busca formar investigadores que impacten la realidad sociojurídica local y regional. Se alinea con los ODS 5 y 16."
+        },
+        {
+            "nombre": "SICE – Scientific Initiation in Civil Engineering (SIICI1)",
+            "coordinador": "sebastian.alvarado@umariana.edu.co",
+            "linea_tematica": "Análisis y Diseño de Estructuras Civiles; Métodos Numéricos en Ingeniería Civil; Tecnología, Innovación Digital e Inclusión Social",
+            "descripcion": "Semillero del programa de Ingeniería Civil, creado en 2017, que potencia las competencias investigativas de los estudiantes en estructuras, geotecnia, medio ambiente, vías y transporte. Fomenta el pensamiento crítico y la formulación de proyectos innovadores y multidisciplinarios, y establece alianzas con otros semilleros y facultades. Se alinea con el ODS 4, Educación de calidad."
+        },
+        {
+            "nombre": "Taripahuasi (SIIAM1)",
+            "coordinador": "jennifer.jimenez@umariana.edu.co",
+            "linea_tematica": "Investigación Ambiental",
+            "descripcion": "Semillero del programa de Ingeniería Ambiental, creado en 2010; su nombre, de origen quichua, significa «Puerta del Conocimiento o Sabiduría». Es un espacio colaborativo donde estudiantes y profesores desarrollan competencias investigativas sobre problemas ambientales, siguiendo el modelo de la RedCOLSI. Motiva el cuestionamiento reflexivo de la problemática ambiental, la curiosidad científica y el trabajo interdisciplinario."
+        },
+        {
+            "nombre": "Yachay (SITRA1)",
+            "coordinador": "paula.rosero@umariana.edu.co",
+            "linea_tematica": "Intervención social, comunidad y desarrollo humano",
+            "descripcion": "Semillero del programa de Trabajo Social. Su nombre, de origen quechua, alude al saber y al aprendizaje. Fomenta en los estudiantes la investigación social con una mirada crítica y comprometida con las comunidades, a partir del estudio de realidades sociales, familiares y comunitarias de la región, y promueve proyectos de intervención que aporten al bienestar y al desarrollo humano."
+        }
+    ]
+}

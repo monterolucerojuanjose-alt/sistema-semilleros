@@ -16,7 +16,10 @@ const userRole = computed(() => {
     return user.roles?.[0]?.name || user.role || 'Estudiante';
 });
 
-const currentUrl = computed(() => page.props.ziggy?.location || window.location.pathname);
+const currentUrl = computed(() => {
+    const ruta = page.url.split(/[?#]/)[0];
+    return /^\/proyectos\/\d+\/evaluar$/.test(ruta) ? '/mis-proyectos-evaluar' : ruta;
+});
 
 // Avisos sin leer del usuario; se comparte desde HandleInertiaRequests.
 const noLeidas = computed(() => page.props.notificacionesNoLeidas ?? 0);
@@ -41,7 +44,7 @@ const secciones = computed(() => {
                 { name: 'Rúbricas', href: '/rubricas', icon: 'document-text' },
             ]},
             { titulo: 'Seguimiento', opciones: [
-                { name: 'Propuestas pendientes', href: '/propuestas/pendientes', icon: 'clipboard-check' },
+                { name: 'Propuestas', href: '/propuestas', icon: 'clipboard-check' },
                 { name: 'Resultados de evaluación', href: '/resultados-evaluacion', icon: 'chart-bar' },
                 { name: 'Historial de inscripciones', href: '/historial-inscripciones', icon: 'clipboard-list' },
                 { name: 'Certificados', href: '/certificados', icon: 'document-text' },
@@ -49,12 +52,11 @@ const secciones = computed(() => {
             { titulo: 'Sistema', opciones: [
                 { name: 'Reportes', href: '/reportes', icon: 'chart-bar' },
                 { name: 'Notificaciones', href: '/notificaciones', icon: 'bell' },
-                { name: 'Auditoría', href: '/auditoria', icon: 'shield-check' },
             ]},
         ],
         // Se quitaron «Aprobaciones» y «Asignación de Jurados»: apuntaban a
         // /aprobaciones y /jurados, que no existen. Ambas tareas se hacen desde
-        // «Propuestas pendientes».
+        // «Propuestas».
         'Coordinador': [
             { titulo: null, opciones: [
                 { name: 'Inicio', href: '/dashboard', icon: 'home' },
@@ -66,7 +68,7 @@ const secciones = computed(() => {
                 { name: 'Rúbricas', href: '/rubricas', icon: 'document-text' },
             ]},
             { titulo: 'Seguimiento', opciones: [
-                { name: 'Propuestas pendientes', href: '/propuestas/pendientes', icon: 'clipboard-check' },
+                { name: 'Propuestas', href: '/propuestas', icon: 'clipboard-check' },
                 { name: 'Resultados de evaluación', href: '/resultados-evaluacion', icon: 'chart-bar' },
                 { name: 'Historial de inscripciones', href: '/historial-inscripciones', icon: 'clipboard-list' },
                 { name: 'Certificados', href: '/certificados', icon: 'document-text' },
@@ -74,25 +76,20 @@ const secciones = computed(() => {
             { titulo: 'Sistema', opciones: [
                 { name: 'Reportes', href: '/reportes', icon: 'chart-bar' },
                 { name: 'Notificaciones', href: '/notificaciones', icon: 'bell' },
-                { name: 'Auditoría', href: '/auditoria', icon: 'shield-check' },
             ]},
         ],
         'Docente/Tutor': [
             { titulo: null, opciones: [
                 { name: 'Inicio', href: '/dashboard', icon: 'home' },
             ]},
-            { titulo: 'Mi semillero', opciones: [
-                { name: 'Mis semilleros', href: '/mis-semilleros', icon: 'academic-cap' },
-                { name: 'Solicitudes', href: '/solicitudes', icon: 'inbox' },
-                { name: 'Estudiantes', href: '/estudiantes', icon: 'users' },
+            { titulo: 'Mis semilleros', opciones: [
+                { name: 'Mis Semilleros', href: '/mis-semilleros', icon: 'academic-cap' },
             ]},
-            { titulo: 'Académico', opciones: [
-                { name: 'Proyectos', href: '/proyectos', icon: 'folder' },
-                { name: 'Proyectos de eventos', href: '/mis-proyectos-evaluar', icon: 'clipboard-check' },
-                { name: 'Resultados de evaluación', href: '/resultados-evaluacion', icon: 'chart-bar' },
+            { titulo: 'Evaluación', opciones: [
+                { name: 'Evaluar proyectos', href: '/mis-proyectos-evaluar', icon: 'clipboard-check' },
+                { name: 'Mis evaluaciones', href: '/evaluaciones', icon: 'folder' },
             ]},
             { titulo: 'General', opciones: [
-                { name: 'Semilleros', href: '/semilleros', icon: 'academic-cap' },
                 { name: 'Eventos', href: '/eventos', icon: 'calendar' },
                 { name: 'Notificaciones', href: '/notificaciones', icon: 'bell' },
             ]},
@@ -102,13 +99,12 @@ const secciones = computed(() => {
                 { name: 'Inicio', href: '/dashboard', icon: 'home' },
             ]},
             { titulo: 'Mi trabajo', opciones: [
-                { name: 'Mis proyectos', href: '/proyectos', icon: 'folder' },
+                { name: 'Mi Semillero', href: '/mi-semillero', icon: 'academic-cap' },
                 { name: 'Mis inscripciones', href: '/mis-inscripciones', icon: 'clipboard-list' },
                 { name: 'Mis notas', href: '/mis-notas', icon: 'document-text' },
                 { name: 'Mis certificados', href: '/mis-certificados', icon: 'academic-cap' },
             ]},
             { titulo: 'Participar', opciones: [
-                { name: 'Semilleros', href: '/semilleros', icon: 'academic-cap' },
                 { name: 'Eventos', href: '/eventos', icon: 'calendar' },
                 { name: 'Notificaciones', href: '/notificaciones', icon: 'bell' },
             ]},
@@ -122,7 +118,6 @@ const secciones = computed(() => {
             { titulo: 'Evaluación', opciones: [
                 { name: 'Evaluar proyectos', href: '/mis-proyectos-evaluar', icon: 'clipboard-check' },
                 { name: 'Mis evaluaciones', href: '/evaluaciones', icon: 'folder' },
-                { name: 'Rúbricas', href: '/rubricas', icon: 'document-text' },
             ]},
             { titulo: 'General', opciones: [
                 { name: 'Notificaciones', href: '/notificaciones', icon: 'bell' },

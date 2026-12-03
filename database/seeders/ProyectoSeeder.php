@@ -15,8 +15,8 @@ class ProyectoSeeder extends Seeder
      */
     public function run(): void
     {
-        $tutorUser = User::where('email', 'tutor@universidad.edu')->first()
-            ?? User::where('email', 'admin@semilleros.edu')->first()
+        $tutorUser = User::where('email', 'tutor@umariana.edu.co')->first()
+            ?? User::where('email', 'admin@umariana.edu.co')->first()
             ?? User::first();
 
         if (! $tutorUser) {
@@ -36,7 +36,7 @@ class ProyectoSeeder extends Seeder
 
         // Crear un estudiante de prueba si no existe
         $estudiante = User::firstOrCreate(
-            ['email' => 'estudiante@proyectos.edu'],
+            ['email' => 'estudiante@umariana.edu.co'],
             [
                 'name' => 'Estudiante Proyectos',
                 'password' => Hash::make('password123'),

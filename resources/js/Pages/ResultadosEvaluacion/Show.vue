@@ -8,13 +8,11 @@ import { aprobada, formatoNota, nivelNota } from '@/utils/notas';
 
 const props = defineProps({
     resultado: Object,
-    rubrica: { type: Object, default: null },
-    observacionesRubrica: { type: String, default: null },
+    rubricas: { type: Array, default: () => [] },
     archivoUrl: { type: String, default: null },
 });
 
 const evaluado = computed(() => props.resultado.estado_evaluacion === 'evaluado');
-const nivel = computed(() => nivelNota(props.resultado.nota_final));
 
 // Estado de la propuesta en el evento (no confundir con el de la evaluación).
 const ESTADO_PROPUESTA = {
@@ -36,7 +34,6 @@ const retroalimentacion = computed(() => [
     { titulo: 'Fortalezas', texto: props.resultado.fortalezas, caja: 'border-emerald-200 bg-emerald-50' },
     { titulo: 'Aspectos por mejorar', texto: props.resultado.debilidades, caja: 'border-amber-200 bg-amber-50' },
     { titulo: 'Recomendaciones', texto: props.resultado.recomendaciones, caja: 'border-indigo-200 bg-indigo-50' },
-    { titulo: 'Observaciones de la rúbrica', texto: props.observacionesRubrica, caja: 'border-gray-200 bg-gray-50' },
 ].filter((b) => b.texto && String(b.texto).trim() !== ''));
 
 const datos = computed(() => [
@@ -86,8 +83,8 @@ function fechaLarga(fecha) {
                             <div class="flex items-center gap-3">
                                 <Avatar :usuario="resultado.evaluador" tamano="h-10 w-10" />
                                 <div class="min-w-0">
-                                    <p class="text-xs text-gray-500">Jurado</p>
-                                    <p class="truncate text-sm font-medium text-gray-900">{{ resultado.evaluador?.name ?? 'Sin asignar' }}</p>
+                                    <p class="text-xs text-gray-500">Evaluadores</p>
+                                    <p class="break-words text-sm font-medium text-gray-900">{{ [resultado.evaluador?.name, resultado.segundo_evaluador?.name].filter(Boolean).join(' · ') || 'Sin asignar' }}</p>
                                     <p v-if="resultado.fecha_evaluacion" class="text-xs text-gray-500">Calificó el {{ fechaLarga(resultado.fecha_evaluacion) }}</p>
                                 </div>
                             </div>
@@ -97,8 +94,8 @@ function fechaLarga(fecha) {
                     <div class="flex shrink-0 flex-col items-center rounded-xl bg-gray-50 px-8 py-5">
                         <template v-if="evaluado">
                             <NotaCircular :nota="resultado.nota_final" tamano="lg" mostrar-nivel />
-                            <p :class="['mt-3 text-xs font-medium', aprobada(resultado.nota_final) ? 'text-emerald-700' : 'text-red-700']">
-                                {{ aprobada(resultado.nota_final) ? 'Aprobada' : 'Por debajo del mínimo' }}
+                            <p :class="['mt-3 text-xs font-medium', aprobada(resultado.nota_final, resultado.evento?.nota_aprobatoria) ? 'text-emerald-700' : 'text-red-700']">
+                                {{ aprobada(resultado.nota_final, resultado.evento?.nota_aprobatoria) ? 'Aprobada' : `Por debajo del mínimo (${formatoNota(resultado.evento?.nota_aprobatoria ?? 60)})` }}
                             </p>
                         </template>
                         <template v-else>
@@ -111,23 +108,26 @@ function fechaLarga(fecha) {
             <div class="grid grid-cols-1 gap-6 lg:grid-cols-5">
                 <section class="animar-entrada retraso-1 rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6 lg:col-span-3">
                     <h2 class="text-base font-semibold text-gray-900">Puntaje por criterio</h2>
-                    <template v-if="rubrica">
-                        <p class="mt-1 text-sm text-gray-500">Rúbrica: <span class="font-medium text-gray-700">{{ rubrica.nombre }}</span></p>
-                        <ul class="mt-5 space-y-5">
-                            <li v-for="c in rubrica.criterios" :key="c.nombre">
-                                <div class="flex items-start justify-between gap-3">
-                                    <p class="min-w-0 break-words text-sm font-medium text-gray-900">{{ c.nombre }}</p>
-                                    <p class="shrink-0 text-sm tabular-nums"><span class="font-semibold text-gray-900">{{ c.puntaje }}</span><span class="text-gray-400"> / {{ c.maximo }}</span></p>
-                                </div>
-                                <div class="mt-2 h-2 w-full overflow-hidden rounded-full bg-gray-100">
-                                    <div :class="['h-full rounded-full transition-all duration-700', nivelNota(porcentajeCriterio(c)).barra]" :style="{ width: porcentajeCriterio(c) + '%' }"></div>
-                                </div>
-                                <p class="mt-1 text-xs text-gray-500">Peso {{ formatoNota(c.peso) }} % · aporta {{ formatoNota(c.aporte, 2) }} puntos</p>
-                            </li>
-                        </ul>
-                        <div class="mt-6 flex items-center justify-between rounded-lg bg-gray-50 px-4 py-3">
-                            <span class="text-sm font-medium text-gray-700">Nota final</span>
-                            <span :class="['text-lg font-bold tabular-nums', nivel.texto_color]">{{ formatoNota(resultado.nota_final, 2) }} <span class="text-sm font-normal text-gray-400">/ 100</span></span>
+                    <template v-if="rubricas.length">
+                        <div v-for="rubrica in rubricas" :key="rubrica.id" class="mt-4 border-t border-gray-100 pt-3">
+                            <h3 class="text-sm font-semibold text-gray-900">{{ rubrica.evaluador }}</h3>
+                            <p class="mt-1 text-sm text-gray-500">Rúbrica: <span class="font-medium text-gray-700">{{ rubrica.nombre }}</span></p>
+                            <ul class="mt-5 space-y-5">
+                                <li v-for="c in rubrica.criterios" :key="c.nombre">
+                                    <div class="flex items-start justify-between gap-3">
+                                        <p class="min-w-0 break-words text-sm font-medium text-gray-900">{{ c.nombre }}</p>
+                                        <p class="shrink-0 text-sm tabular-nums"><span class="font-semibold text-gray-900">{{ c.puntaje }}</span><span class="text-gray-400"> / {{ c.maximo }}</span></p>
+                                    </div>
+                                    <div class="mt-2 h-2 w-full overflow-hidden rounded-full bg-gray-100">
+                                        <div :class="['h-full rounded-full transition-all duration-700', nivelNota(porcentajeCriterio(c)).barra]" :style="{ width: porcentajeCriterio(c) + '%' }"></div>
+                                    </div>
+                                    <p class="mt-1 text-xs text-gray-500">Peso {{ formatoNota(c.peso) }} % · aporta {{ formatoNota(c.aporte, 2) }} puntos</p>
+                                </li>
+                            </ul>
+                            <div class="mt-6 flex items-center justify-between rounded-lg bg-gray-50 px-4 py-3">
+                                <span class="text-sm font-medium text-gray-700">Nota del evaluador</span>
+                                <span :class="['text-lg font-bold tabular-nums', nivelNota(rubrica.nota).texto_color]">{{ formatoNota(rubrica.nota, 2) }} <span class="text-sm font-normal text-gray-400">/ 100</span></span>
+                            </div>
                         </div>
                     </template>
                     <p v-else class="mt-4 rounded-lg border border-dashed border-gray-300 px-4 py-8 text-center text-sm text-gray-500">

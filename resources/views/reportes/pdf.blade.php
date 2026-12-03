@@ -9,9 +9,10 @@
         'inscripciones' => 'Inscripciones a Eventos',
         'evaluaciones' => 'Evaluaciones',
         'participantes' => 'Participantes',
+        'postulaciones' => 'Postulaciones a eventos',
     ];
-    $tituloReporte = $titulos[$tipo_reporte] ?? Str::ucfirst($tipo_reporte);
-    $totalRegistros = is_countable($datos) ? count($datos) : 0;
+    $tituloReporte = $titulo_reporte ?? ($titulos[$tipo_reporte] ?? Str::ucfirst($tipo_reporte));
+    $totalRegistros = count($tabla['filas'] ?? []);
     $filtros_aplicados = $filtros_aplicados ?? Etiquetas::filtrosAplicados($filtros ?? []);
     $indicadores = $indicadores ?? [];
 
@@ -146,6 +147,8 @@
         .estado-en-revision, .estado-pendiente { background-color: #fef3c7; color: #92400e; }
         .estado-inscrito { background-color: #dbeafe; color: #1e40af; }
         .estado-finalizado { background-color: #e0e7ff; color: #3730a3; }
+        .estado-vigente, .estado-aprobo, .estado-pagado { background-color: #dcfce7; color: #166534; }
+        .estado-revocado, .estado-no-aprobo { background-color: #fee2e2; color: #991b1b; }
         .estado-inactivo { background-color: #f1f5f9; color: #64748b; }
 
         .nota-alta { color: #166534; font-weight: bold; }
@@ -220,7 +223,7 @@
 
     {{-- Resumen por línea temática (sólo cuando se filtra por evento) --}}
     @if(!empty($agrupado_por_programa) && count($agrupado_por_programa) > 0)
-        <div class="seccion">Resumen por línea temática</div>
+        <div class="seccion">Resumen por programa, línea temática o área</div>
         <table class="datos">
             <thead>
                 <tr>
@@ -245,205 +248,62 @@
 
     <div class="seccion">Detalle</div>
 
+    {{-- Una sola tabla para todos los reportes, con las columnas definidas en
+         App\Support\Reportes\TablaReporte (las mismas de la vista previa y del
+         Excel). Las columnas marcadas «pdf: false» sólo van en el Excel. --}}
+    @php
+        $columnasPdf = array_values(array_filter($tabla['columnas'], fn ($c) => $c['pdf']));
+        $claseNota = function ($texto) {
+            $nota = (float) str_replace(',', '.', (string) $texto);
+            if (! is_numeric(str_replace(',', '.', (string) $texto))) return 'tenue';
+            return $nota >= 80 ? 'nota-alta' : ($nota >= 60 ? 'nota-media' : 'nota-baja');
+        };
+    @endphp
+
     @if($totalRegistros === 0)
         <div class="sin-datos">No se encontraron registros con los filtros aplicados.</div>
-    @elseif($tipo_reporte === 'semilleros')
+    @else
         <table class="datos">
             <thead>
                 <tr>
                     <th class="num">N.º</th>
-                    <th>Semillero</th>
-                    <th>Línea temática</th>
-                    <th>Tutor</th>
-                    <th>Coordinador</th>
-                    <th>Estado</th>
-                    <th class="num">Integrantes</th>
-                    <th class="num">Proyectos</th>
-                    <th>Creación</th>
+                    @foreach($columnasPdf as $columna)
+                        <th @class(['num' => in_array($columna['tipo'], ['numero', 'nota'], true)])>{{ $columna['titulo'] }}</th>
+                    @endforeach
                 </tr>
             </thead>
             <tbody>
-                @foreach($datos as $semillero)
+                @foreach($tabla['filas'] as $fila)
                     <tr>
                         <td class="cons">{{ $loop->iteration }}</td>
-                        <td class="fuerte">{{ $semillero->nombre }}</td>
-                        <td>{{ $semillero->linea_tematica ?: 'Sin línea temática' }}</td>
-                        <td>{{ $semillero->tutor->name ?? 'Sin asignar' }}</td>
-                        <td>{!! $semillero->coordinador ? e($semillero->coordinador->name) : '<span class="tenue">Sin asignar</span>' !!}</td>
-                        <td><span class="{{ $claseEstado($semillero->estado) }}">{{ Etiquetas::estado($semillero->estado) }}</span></td>
-                        <td class="num">{{ (int) $semillero->miembros_aprobados_count }}</td>
-                        <td class="num">{{ (int) $semillero->proyectos_count }}</td>
-                        <td>{{ optional($semillero->created_at)->format('d/m/Y') }}</td>
+                        @foreach($columnasPdf as $columna)
+                            @php($valor = $fila[$columna['clave']] ?? '—')
+                            @switch($columna['tipo'])
+                                @case('principal')
+                                    <td class="fuerte">{!! nl2br(e($valor)) !!}</td>
+                                    @break
+                                @case('estado')
+                                    <td>@if($valor === '—')<span class="tenue">—</span>@else<span class="{{ $claseEstado($valor) }}">{{ $valor }}</span>@endif</td>
+                                    @break
+                                @case('nota')
+                                    <td class="num"><span class="{{ $claseNota($valor) }}">{{ $valor }}</span></td>
+                                    @break
+                                @case('numero')
+                                    <td class="num">{{ $valor }}</td>
+                                    @break
+                                @default
+                                    <td>@if(in_array($valor, ['—', 'Sin asignar', 'Sin semillero', 'Sin proyecto', 'Sin entregas'], true))<span class="tenue">{{ $valor }}</span>@else{!! nl2br(e($valor)) !!}@endif</td>
+                            @endswitch
+                        @endforeach
                     </tr>
                 @endforeach
             </tbody>
         </table>
-    @elseif($tipo_reporte === 'eventos')
-        <table class="datos">
-            <thead>
-                <tr>
-                    <th class="num">N.º</th>
-                    <th>Evento</th>
-                    <th>Inicio</th>
-                    <th>Fin</th>
-                    <th>Ubicación</th>
-                    <th>Estado</th>
-                    <th class="num">Cupo</th>
-                    <th class="num">Participantes</th>
-                    <th class="num">Proyectos inscritos</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach($datos as $evento)
-                    <tr>
-                        <td class="cons">{{ $loop->iteration }}</td>
-                        <td class="fuerte">{{ $evento->titulo }}</td>
-                        <td>{{ optional($evento->fecha_inicio)->format('d/m/Y H:i') }}</td>
-                        <td>{{ optional($evento->fecha_fin)->format('d/m/Y H:i') }}</td>
-                        <td>{{ $evento->ubicacion ?: 'No especificada' }}</td>
-                        <td><span class="{{ $claseEstado($evento->estado) }}">{{ Etiquetas::estado($evento->estado) }}</span></td>
-                        <td class="num">{{ $evento->cupo_maximo ?? 'Sin límite' }}</td>
-                        <td class="num">{{ (int) $evento->participantes_count }}</td>
-                        <td class="num">{{ (int) $evento->inscripciones_count }}</td>
-                    </tr>
-                @endforeach
-            </tbody>
-        </table>
-    @elseif($tipo_reporte === 'proyectos')
-        <table class="datos">
-            <thead>
-                <tr>
-                    <th class="num">N.º</th>
-                    <th>Código</th>
-                    <th>Título</th>
-                    <th>Autor</th>
-                    <th>Semillero</th>
-                    <th>Estado</th>
-                    <th>Creación</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach($datos as $proyecto)
-                    <tr>
-                        <td class="cons">{{ $loop->iteration }}</td>
-                        <td>{{ $proyecto->codigo ?: '—' }}</td>
-                        <td class="fuerte">{{ $proyecto->titulo }}</td>
-                        <td>{{ $proyecto->autor->name ?? 'Sin autor' }}</td>
-                        <td>
-                            {{ $proyecto->semillero->nombre ?? 'Sin semillero' }}
-                            @if($proyecto->semillero?->linea_tematica)
-                                <br><span class="secundario">{{ $proyecto->semillero->linea_tematica }}</span>
-                            @endif
-                        </td>
-                        <td><span class="{{ $claseEstado($proyecto->estado) }}">{{ Etiquetas::estado($proyecto->estado) }}</span></td>
-                        <td>{{ optional($proyecto->created_at)->format('d/m/Y') }}</td>
-                    </tr>
-                @endforeach
-            </tbody>
-        </table>
-    @elseif($tipo_reporte === 'inscripciones')
-        <table class="datos">
-            <thead>
-                <tr>
-                    <th class="num">N.º</th>
-                    <th>Código</th>
-                    <th>Proyecto</th>
-                    <th>Autor</th>
-                    <th>Evento</th>
-                    <th>Tipo</th>
-                    <th>Estado</th>
-                    <th>Inscripción</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach($datos as $inscripcion)
-                    <tr>
-                        <td class="cons">{{ $loop->iteration }}</td>
-                        <td>{{ $inscripcion->codigo_inscripcion }}</td>
-                        <td class="fuerte">{{ $inscripcion->proyecto->titulo ?? 'Proyecto eliminado' }}</td>
-                        <td>{{ $inscripcion->proyecto->autor->name ?? 'Sin autor' }}</td>
-                        <td>{{ $inscripcion->evento->titulo ?? 'Sin evento' }}</td>
-                        <td>{{ Etiquetas::tipoInscripcion($inscripcion->tipo) }}</td>
-                        <td><span class="{{ $claseEstado($inscripcion->estado) }}">{{ Etiquetas::estado($inscripcion->estado) }}</span></td>
-                        <td>{{ optional($inscripcion->created_at)->format('d/m/Y') }}</td>
-                    </tr>
-                @endforeach
-            </tbody>
-        </table>
-    @elseif($tipo_reporte === 'evaluaciones')
-        <table class="datos">
-            <thead>
-                <tr>
-                    <th class="num">N.º</th>
-                    <th>Proyecto</th>
-                    <th>Autor</th>
-                    <th>Modalidad</th>
-                    <th>Jurado</th>
-                    <th>Rúbrica / evento</th>
-                    <th class="num">Nota (0-100)</th>
-                    <th>Fecha</th>
-                </tr>
-            </thead>
-            <tbody>
-                {{-- Los datos llegan normalizados: incluyen tanto las evaluaciones
-                     con rúbrica como las de propuestas de eventos. --}}
-                @foreach($datos as $evaluacion)
-                    @php
-                        $nota = $evaluacion['nota_final'];
-                        $claseNota = $nota === null ? 'tenue' : ($nota >= 80 ? 'nota-alta' : ($nota >= 60 ? 'nota-media' : 'nota-baja'));
-                    @endphp
-                    <tr>
-                        <td class="cons">{{ $loop->iteration }}</td>
-                        <td class="fuerte">{{ $evaluacion['proyecto'] }}</td>
-                        <td>{{ $evaluacion['autor'] }}</td>
-                        <td>{!! in_array($evaluacion['modalidad'], ['No aplica', 'Sin registrar'], true) ? '<span class="tenue">' . e($evaluacion['modalidad']) . '</span>' : e($evaluacion['modalidad']) !!}</td>
-                        <td>{{ $evaluacion['jurado'] }}</td>
-                        <td>{{ $evaluacion['origen'] }}</td>
-                        <td class="num {{ $claseNota }}">{{ Etiquetas::nota($nota) }}</td>
-                        <td>{{ optional($evaluacion['fecha'])->format('d/m/Y') ?? '—' }}</td>
-                    </tr>
-                @endforeach
-            </tbody>
-        </table>
-    @elseif($tipo_reporte === 'participantes')
-        <table class="datos">
-            <thead>
-                <tr>
-                    <th class="num">N.º</th>
-                    <th>Nombre</th>
-                    <th>Correo electrónico</th>
-                    <th>Estado</th>
-                    <th>Semilleros</th>
-                    <th>Proyectos</th>
-                    <th>Registro</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach($datos as $participante)
-                    @php
-                        // Se acota en PHP: una celda con muchísimo texto hace que
-                        // DomPDF calcule mal la altura de la fila.
-                        $susProyectos = $participante->proyectos ?? collect();
-                        $semilleros = $susProyectos->pluck('semillero.nombre')->filter()->unique()->values();
-                        $titulos = $susProyectos->pluck('titulo')->filter()->values();
-
-                        $textoSemilleros = $semilleros->take(2)->implode(', ')
-                            . ($semilleros->count() > 2 ? ' (+' . ($semilleros->count() - 2) . ' más)' : '');
-                        $textoProyectos = $titulos->take(2)->map(fn ($t) => Str::limit($t, 45))->implode(', ')
-                            . ($titulos->count() > 2 ? ' (+' . ($titulos->count() - 2) . ' más)' : '');
-                    @endphp
-                    <tr>
-                        <td class="cons">{{ $loop->iteration }}</td>
-                        <td class="fuerte">{{ $participante->name }}</td>
-                        <td>{{ $participante->email }}</td>
-                        <td><span class="{{ $claseEstado($participante->estado ?? 'activo') }}">{{ Etiquetas::estado($participante->estado ?? 'activo') }}</span></td>
-                        <td>{!! $textoSemilleros !== '' ? e($textoSemilleros) : '<span class="tenue">Sin semillero</span>' !!}</td>
-                        <td>{!! $textoProyectos !== '' ? e($textoProyectos) : '<span class="tenue">Sin proyectos</span>' !!}</td>
-                        <td>{{ optional($participante->created_at)->format('d/m/Y') }}</td>
-                    </tr>
-                @endforeach
-            </tbody>
-        </table>
+        @if(count($columnasPdf) < count($tabla['columnas']))
+            <p class="secundario" style="margin-top: 6px;">
+                El Excel de este reporte incluye además: {{ collect($tabla['columnas'])->where('pdf', false)->pluck('titulo')->implode(', ') }}.
+            </p>
+        @endif
     @endif
 
     @if($totalRegistros > 0)

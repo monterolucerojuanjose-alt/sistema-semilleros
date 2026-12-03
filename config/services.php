@@ -31,4 +31,25 @@ return [
         ],
     ],
 
+    /*
+    | Pasarela de pagos Wompi (pagos de inscripción a eventos).
+    | Las llaves se obtienen en el panel de comercio de Wompi
+    | (Desarrolladores → Llaves). Con llaves «pub_test_…» se usa el entorno de
+    | pruebas (tarjetas de prueba, sin dinero real). Mientras estén vacías, el
+    | botón «Pagar» usa el enlace manual que puso el coordinador.
+    */
+    'wompi' => [
+        'public_key' => env('WOMPI_PUBLIC_KEY'),
+        'integrity_secret' => env('WOMPI_INTEGRITY_SECRET'),
+        'events_secret' => env('WOMPI_EVENTS_SECRET'),
+        'checkout_url' => env('WOMPI_CHECKOUT_URL', 'https://checkout.wompi.co/p/'),
+    ],
+
+    // Pasarela de PRUEBAS integrada (App\Services\Pagos\PasarelaDePruebas):
+    // permite demostrar el flujo de pago completo sin cuenta de Wompi.
+    // Si Wompi está configurado, se usa Wompi.
+    'pagos' => [
+        'demo' => (bool) env('PAGOS_DEMO', false),
+    ],
+
 ];

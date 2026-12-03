@@ -26,11 +26,16 @@ class EmailVerificationNotificationController extends Controller
     {
         // Si el correo ya está verificado no se reenvía nada: evita generar
         // correos inútiles si el usuario pulsa el botón por costumbre.
-        if ($request->user()->hasVerifiedEmail()) {
+        $usuario = $request->user();
+        if ($usuario->hasVerifiedEmail()) {
             return redirect()->intended(route('dashboard', absolute: false));
         }
 
-        $request->user()->sendEmailVerificationNotification();
+        if ($usuario->plazoVerificacionVencido()) {
+            return redirect()->route('verification.notice');
+        }
+
+        $usuario->sendEmailVerificationNotification();
 
         // La pantalla lee este valor de sesión para confirmar el envío.
         return back()->with('status', 'verification-link-sent');

@@ -40,7 +40,7 @@ class InscripcionConfirmacionMail extends Mailable
     public function content(): Content
     {
         return new Content(
-            view: 'emails.inscripcion-confirmacion',
+            markdown: 'emails.inscripcion-confirmacion',
             with: [
                 'inscripcion' => $this->inscripcion,
                 'fecha' => now()->format('d/m/Y H:i:s'),

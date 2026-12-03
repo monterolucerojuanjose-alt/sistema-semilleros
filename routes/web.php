@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\AuditoriaController;
 use App\Http\Controllers\CertificateController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EvaluacionController;
@@ -9,6 +8,7 @@ use App\Http\Controllers\HistorialInscripcionesController;
 use App\Http\Controllers\InscripcionEventoController;
 use App\Http\Controllers\MisNotasController;
 use App\Http\Controllers\NotificacionController;
+use App\Http\Controllers\PagoController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProyectoController;
 use App\Http\Controllers\ReporteController;
@@ -16,6 +16,7 @@ use App\Http\Controllers\ResultadosEvaluacionController;
 use App\Http\Controllers\RubricaController;
 use App\Http\Controllers\SemilleroController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\VerificacionCertificadoController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -25,11 +26,30 @@ Route::get('/', function () {
         : redirect()->route('login');
 });
 
+// Verificación PÚBLICA de certificados (sin iniciar sesión): el QR del PDF
+// apunta aquí. Máximo 30 consultas por minuto por visitante.
+Route::middleware('throttle:30,1')->group(function () {
+    Route::get('/verificar', [VerificacionCertificadoController::class, 'index'])->name('certificados.verificar.form');
+    Route::get('/verificar/{codigo}', [VerificacionCertificadoController::class, 'show'])
+        ->where('codigo', '[A-Za-z0-9\-]{4,64}')
+        ->name('certificados.verificar');
+});
+
+// Webhook de la pasarela de pagos (servidor a servidor, sin sesión). No lleva
+// token CSRF (excluido en bootstrap/app.php): lo protege la firma del evento.
+Route::post('/webhooks/pagos/wompi', [PagoController::class, 'webhookWompi'])
+    ->middleware('throttle:120,1')
+    ->name('webhooks.pagos.wompi');
+
 Route::get('/dashboard', [DashboardController::class, 'index'])
     ->middleware(['auth', 'verified'])
     ->name('dashboard');
 
-Route::middleware('auth')->group(function () {
+// «verified» (corrección de los jurados): además de iniciar sesión, la cuenta
+// debe tener el correo confirmado. Si no lo está, Laravel redirige a la
+// pantalla «Verifica tu correo» (routes/auth.php, verification.notice), que
+// queda fuera de este grupo para que siempre se pueda abrir y reenviar el enlace.
+Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::post('/profile/avatar', [ProfileController::class, 'updateAvatar'])->name('profile.avatar.update');
@@ -37,11 +57,25 @@ Route::middleware('auth')->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
     Route::resource('semilleros', SemilleroController::class);
-    Route::post('semilleros/{semillero}/solicitud', [SemilleroController::class, 'requestJoin'])->name('semilleros.request-join');
     Route::put('semilleros/{semillero}/aprobar/{user}', [SemilleroController::class, 'approveJoin'])->name('semilleros.approve-join');
-    // 'Solicitar semillero' se retiró: duplicaba la pantalla de Semilleros,
-    // donde el estudiante ya ve el listado y puede pedir su ingreso.
+    // Corrección 2: el coordinador (o el administrador) inscribe y retira
+    // estudiantes directamente. La política «gestionarMiembros» exige además
+    // que sea de la misma facultad del semillero.
+    Route::post('semilleros/{semillero}/miembros', [SemilleroController::class, 'agregarMiembro'])
+        ->middleware('role:Administrador,Coordinador')
+        ->name('semilleros.miembros.agregar');
+    Route::delete('semilleros/{semillero}/miembros/{user}', [SemilleroController::class, 'quitarMiembro'])
+        ->middleware('role:Administrador,Coordinador')
+        ->name('semilleros.miembros.quitar');
 
+    // «Mis Semilleros» del docente tutor: sus semilleros y las entregas de sus estudiantes.
+    Route::middleware('role:Docente/Tutor')->group(function () {
+        Route::get('mis-semilleros', [\App\Http\Controllers\MisSemillerosController::class, 'index'])->name('mis-semilleros');
+        Route::get('mis-semilleros/{semillero}', [\App\Http\Controllers\MisSemillerosController::class, 'show'])->name('mis-semilleros.show');
+    });
+
+    // «Mi Semillero»: el semillero del estudiante y su proyecto, en un solo lugar.
+    Route::get('mi-semillero', [\App\Http\Controllers\MiSemilleroController::class, 'index'])->middleware('role:Estudiante')->name('mi-semillero');
     Route::get('nuevo-proyecto', [ProyectoController::class, 'create'])->name('proyectos.create');
     Route::get('proyectos', [ProyectoController::class, 'index'])->name('proyectos.index');
     Route::post('proyectos', [ProyectoController::class, 'store'])->name('proyectos.store');
@@ -49,12 +83,15 @@ Route::middleware('auth')->group(function () {
     Route::get('proyectos/{proyecto}/historial', [ProyectoController::class, 'history'])->name('proyectos.history');
     Route::get('proyectos/{proyecto}/edit', [ProyectoController::class, 'edit'])->name('proyectos.edit');
     Route::put('proyectos/{proyecto}', [ProyectoController::class, 'update'])->name('proyectos.update');
+    Route::put('proyectos/{proyecto}/equipo', [ProyectoController::class, 'actualizarEquipo'])
+        ->middleware('role:Coordinador')->name('proyectos.equipo.update');
     Route::delete('proyectos/{proyecto}', [ProyectoController::class, 'destroy'])->name('proyectos.destroy');
     Route::put('proyectos/{proyecto}/estado', [ProyectoController::class, 'changeStatus'])
         ->middleware('role:Administrador,Coordinador')
         ->name('proyectos.change-status');
     Route::post('proyectos/{proyecto}/version', [ProyectoController::class, 'uploadVersion'])->name('proyectos.upload-version');
     Route::get('versiones/{version}/descargar', [ProyectoController::class, 'downloadVersion'])->name('versiones.download');
+    Route::get('versiones/{version}/retroalimentacion', [ProyectoController::class, 'descargarRetroalimentacion'])->name('versiones.retroalimentacion');
     Route::delete('versiones/{version}', [ProyectoController::class, 'deleteVersion'])->name('versiones.delete');
 
     // parameters() es obligatorio aquí: Route::resource singulariza en inglés y
@@ -62,10 +99,22 @@ Route::middleware('auth')->group(function () {
     // controlador. Al no coincidir el nombre, Laravel inyectaba un modelo vacío
     // y «ver detalle» reventaba con «property autor_id on null».
     Route::resource('inscripciones', InscripcionEventoController::class)
-        ->except(['create', 'store'])
+        // Sin «edit»: el controlador no tiene esa pantalla (el estado se cambia
+        // desde el detalle) y la ruta respondía con error 500.
+        ->except(['create', 'store', 'edit'])
         ->parameters(['inscripciones' => 'inscripcion']);
     Route::get('inscripciones/{inscripcion}/comprobante', [InscripcionEventoController::class, 'comprobante'])->name('inscripciones.comprobante');
     Route::get('mis-inscripciones', [InscripcionEventoController::class, 'index'])->name('mis-inscripciones');
+
+    // Pagos de inscripción: el estudiante paga su orden; el coordinador puede
+    // confirmar a mano un pago recibido por otro medio.
+    Route::get('pagos/{pago}/pagar', [PagoController::class, 'pagar'])->middleware('role:Estudiante')->name('pagos.pagar');
+    // Pasarela de PRUEBAS (solo con PAGOS_DEMO=true; sin dinero real).
+    Route::get('pagos/{pago}/pasarela-pruebas', [PagoController::class, 'pasarelaPruebas'])->middleware('role:Estudiante')->name('pagos.pasarela-pruebas');
+    Route::post('pagos/{pago}/pasarela-pruebas', [PagoController::class, 'procesarPasarelaPruebas'])
+        ->middleware(['role:Estudiante', 'throttle:20,1'])->name('pagos.pasarela-pruebas.procesar');
+    Route::post('pagos/{pago}/confirmar', [PagoController::class, 'confirmarManual'])
+        ->middleware('role:Administrador,Coordinador')->name('pagos.confirmar');
 
     Route::resource('certificados', CertificateController::class);
     Route::get('certificados/{certificado}/descargar', [CertificateController::class, 'descargar'])->name('certificados.descargar');
@@ -92,10 +141,6 @@ Route::middleware('auth')->group(function () {
         Route::get('historial-inscripciones', [HistorialInscripcionesController::class, 'index'])->name('historial-inscripciones.index');
         Route::get('historial-inscripciones/{id}', [HistorialInscripcionesController::class, 'show'])->name('historial-inscripciones.show');
 
-        Route::get('auditoria', [AuditoriaController::class, 'index'])->name('auditoria.index');
-        Route::get('auditoria/exportar-pdf', [AuditoriaController::class, 'exportPDF'])->name('auditoria.exportar.pdf');
-        Route::get('auditoria/exportar-excel', [AuditoriaController::class, 'exportExcel'])->name('auditoria.exportar.excel');
-        Route::delete('auditoria/limpiar', [AuditoriaController::class, 'cleanup'])->name('auditoria.cleanup');
 
         Route::get('eventos/create', [EventoController::class, 'create'])->name('eventos.create');
         Route::post('eventos', [EventoController::class, 'store'])->name('eventos.store');
@@ -104,15 +149,23 @@ Route::middleware('auth')->group(function () {
         Route::put('eventos/{evento}', [EventoController::class, 'update'])->name('eventos.update');
         Route::delete('eventos/{evento}', [EventoController::class, 'destroy'])->name('eventos.destroy');
 
-        Route::get('propuestas/pendientes', [EventoController::class, 'propuestasPendientes'])->name('propuestas.pendientes');
+        Route::get('propuestas', [EventoController::class, 'propuestas'])->name('propuestas.index');
+        Route::get('propuestas/pendientes', [EventoController::class, 'propuestas'])->name('propuestas.pendientes');
         Route::get('propuestas/{participante}', [EventoController::class, 'verPropuesta'])->name('propuestas.ver');
         Route::post('propuestas/{participante}/aprobar', [EventoController::class, 'aprobarPropuesta'])->name('propuestas.aprobar');
         Route::post('propuestas/{participante}/rechazar', [EventoController::class, 'rechazarPropuesta'])->name('propuestas.rechazar');
-        Route::get('eventos/evaluadores', [EventoController::class, 'getEvaluadoresDisponibles'])->name('eventos.evaluadores');
     });
 
-    Route::resource('rubricas', RubricaController::class);
-    Route::post('rubricas/{rubrica}/duplicar', [RubricaController::class, 'duplicar'])->name('rubricas.duplicar');
+    // Formato de inscripción diligenciado (PDF): gestión del programa, jurados
+    // asignados y el propio equipo. El controlador verifica quién puede verlo.
+    Route::get('propuestas/{participante}/formato', [EventoController::class, 'formatoInscripcionPdf'])->name('propuestas.formato');
+
+    // Rúbricas: solo Administrador y Coordinador. Se CREAN únicamente al crear
+    // un evento (y ahí se puede reutilizar una anterior); aquí se consultan,
+    // editan o eliminan.
+    Route::middleware('role:Administrador,Coordinador')->group(function () {
+        Route::resource('rubricas', RubricaController::class)->except(['create', 'store']);
+    });
 
     // IMPORTANTE: las rutas con nombre fijo (ranking, create, ...) deben ir
     // ANTES de evaluaciones/{evaluacion}. Si no, el comodín captura la palabra
@@ -158,8 +211,6 @@ Route::middleware('auth')->group(function () {
         Route::get('notificaciones/stats', [NotificacionController::class, 'stats'])->name('api.notificaciones.stats');
 
         Route::middleware('role:Administrador,Coordinador')->group(function () {
-            Route::get('auditoria/stats', [AuditoriaController::class, 'stats'])->name('api.auditoria.stats');
-            Route::get('auditoria/{id}', [AuditoriaController::class, 'show'])->name('api.auditoria.show');
         });
     });
 
@@ -174,9 +225,7 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::middleware('role:Docente/Tutor')->group(function () {
-        Route::get('mis-semilleros', [SemilleroController::class, 'misSemilleros'])->name('mis-semilleros');
-        Route::get('estudiantes', [UserController::class, 'estudiantes'])->name('estudiantes');
-        Route::get('solicitudes', [SemilleroController::class, 'solicitudes'])->name('solicitudes');
+        Route::redirect('estudiantes', '/mis-semilleros');
     });
 
     Route::middleware('role:Jurado,Docente/Tutor')->group(function () {

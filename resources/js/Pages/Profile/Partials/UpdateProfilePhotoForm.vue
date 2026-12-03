@@ -288,9 +288,9 @@ onUnmounted(() => {
             </div>
         </div>
 
-        <Modal :show="showCropModal" max-width="4xl" @close="closeCropModal">
+        <Modal :show="showCropModal" max-width="4xl" aria-labelledby="recortar-avatar-titulo" @close="closeCropModal">
             <div class="p-5 sm:p-6">
-                <h3 class="text-lg font-semibold text-gray-900">
+                <h3 id="recortar-avatar-titulo" class="text-lg font-semibold text-gray-900">
                     Recortar imagen
                 </h3>
                 <p class="mt-1 text-sm text-gray-600">

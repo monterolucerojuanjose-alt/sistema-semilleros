@@ -154,6 +154,15 @@
                                 <span v-if="notificacion.remitente">Enviado por {{ notificacion.remitente.name }}</span>
                                 <span v-else>· Generado por el sistema</span>
                             </div>
+                            <button
+                                v-if="notificacion.datos_adicionales?.url"
+                                type="button"
+                                @click="abrir(notificacion)"
+                                class="mt-2 inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                            >
+                                Ir a la pantalla
+                                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
+                            </button>
                         </div>
 
                         <div class="flex shrink-0 items-center gap-1">
@@ -339,6 +348,14 @@ const mostrarAviso = (mensaje, tipo = 'success') => {
 // se actualice junto con la bandeja y no quede desfasado.
 const recargar = () =>
     router.reload({ only: ['notificaciones', 'estadisticas', 'notificacionesNoLeidas'] })
+
+/** Abre la pantalla de la alerta; si no estaba leída, la marca. */
+const abrir = async (notificacion) => {
+    if (!notificacion.leida) {
+        try { await axios.put(`/notificaciones/${notificacion.id}/leida`) } catch { /* se abre igual */ }
+    }
+    router.visit(notificacion.datos_adicionales.url)
+}
 
 const marcarComoLeida = async (id) => {
     procesando.value = true

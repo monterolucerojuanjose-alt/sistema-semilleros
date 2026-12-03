@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    RECORRIDO COMPLETO DE UN EVENTO (demostración con datos reales).
+
+    A diferencia de las pruebas normales, este recorrido escribe en la base
+    de datos REAL del sistema (semilleros_expo) para que después se pueda ver
+    todo en la aplicación: evento, 20 estudiantes, proyectos, pagos,
+    aprobaciones, calificaciones y certificados.
+
+    Cada paso se hace por las mismas rutas que usa la aplicación, con el
+    usuario del rol correspondiente (administrador, coordinador, tutor,
+    estudiantes y jurados). Los correos van al registro (log), no a internet.
+
+    Ejecutar (tarda unos 9 minutos porque espera a que el evento empiece y
+    termine de verdad):
+      php vendor/bin/phpunit -c phpunit.recorrido.xml
+
+    Antes de ejecutarlo, guarde una copia de la base de datos.
+-->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="vendor/autoload.php"
+         colors="true"
+>
+    <testsuites>
+        <testsuite name="Recorrido">
+            <directory>tests/Recorrido</directory>
+        </testsuite>
+    </testsuites>
+    <php>
+        <env name="APP_ENV" value="testing"/>
+        <env name="APP_MAINTENANCE_DRIVER" value="file"/>
+        <env name="CACHE_STORE" value="array"/>
+        <env name="DB_CONNECTION" value="mysql"/>
+        <env name="DB_DATABASE" value="semilleros_expo"/>
+        <env name="MAIL_MAILER" value="log"/>
+        <env name="QUEUE_CONNECTION" value="sync"/>
+        <env name="SESSION_DRIVER" value="array"/>
+        <!-- Contraseña de prueba de las cuentas que crea el recorrido. -->
+        <env name="RECORRIDO_CLAVE" value="Recorrido.ee1a61"/>
+        <env name="PAGOS_DEMO" value="true"/>
+        <env name="WOMPI_PUBLIC_KEY" value=""/>
+        <env name="WOMPI_INTEGRITY_SECRET" value=""/>
+    </php>
+</phpunit>

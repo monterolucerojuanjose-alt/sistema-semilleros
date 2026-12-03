@@ -18,7 +18,7 @@ const form = useForm({
 const confirmUserDeletion = () => {
     confirmingUserDeletion.value = true;
 
-    nextTick(() => passwordInput.value.focus());
+    nextTick(() => passwordInput.value?.focus());
 };
 
 const deleteUser = () => {
@@ -52,9 +52,15 @@ const closeModal = () => {
 
         <DangerButton @click="confirmUserDeletion">Eliminar mi cuenta</DangerButton>
 
-        <Modal :show="confirmingUserDeletion" @close="closeModal">
+        <Modal
+            :show="confirmingUserDeletion"
+            :closeable="!form.processing"
+            aria-labelledby="eliminar-mi-cuenta-titulo"
+            @close="closeModal"
+        >
             <div class="p-6">
                 <h2
+                    id="eliminar-mi-cuenta-titulo"
                     class="text-lg font-medium text-gray-900"
                 >
                     ¿Seguro que quieres eliminar tu cuenta?
@@ -76,7 +82,7 @@ const closeModal = () => {
                         ref="passwordInput"
                         v-model="form.password"
                         type="password"
-                        class="mt-1 block w-3/4"
+                        class="mt-1 block w-full"
                         placeholder="Contraseña"
                         @keyup.enter="deleteUser"
                     />
@@ -84,13 +90,13 @@ const closeModal = () => {
                     <InputError :message="form.errors.password" class="mt-2" />
                 </div>
 
-                <div class="mt-6 flex justify-end">
-                    <SecondaryButton @click="closeModal">
+                <div class="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-end">
+                    <SecondaryButton class="min-h-11 justify-center" :disabled="form.processing" @click="closeModal">
                         Cancelar
                     </SecondaryButton>
 
                     <DangerButton
-                        class="ms-3"
+                        class="min-h-11 justify-center"
                         :class="{ 'opacity-25': form.processing }"
                         :disabled="form.processing"
                         @click="deleteUser"

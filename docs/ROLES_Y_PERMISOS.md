@@ -1,5 +1,7 @@
 # Sistema de Roles y Permisos
 
+Este documento conserva el diseño anterior de roles. Consulta el flujo vigente en la [guía de exposición](GUIA_EXPOSICION.md) y las reglas del servidor en [routes/web.php](../routes/web.php).
+
 Este documento describe el sistema de roles y permisos implementado en el proyecto de gestión de semilleros de investigación.
 
 ## Roles Definidos

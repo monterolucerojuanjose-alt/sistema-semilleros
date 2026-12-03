@@ -16,6 +16,7 @@ class UpdateProyectoRequest extends FormRequest
         return [
             'titulo' => 'required|string|max:255',
             'resumen' => 'required|string|min:50',
+            'coautores' => 'prohibited',
         ];
     }
 }

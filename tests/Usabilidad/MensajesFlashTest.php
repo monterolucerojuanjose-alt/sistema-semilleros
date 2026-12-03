@@ -10,7 +10,7 @@ use App\Models\User;
  *
  * HandleInertiaRequests sólo compartía la clave 'exito', pero los controladores
  * guardan el aviso como 'success'. El resultado era que la acción se ejecutaba
- * y la pantalla no decía nada: el estudiante enviaba su solicitud de ingreso y
+ * y la pantalla no decía nada: el administrador inscribía a un estudiante y
  * creía que no había funcionado.
  */
 class MensajesFlashTest extends UsabilidadTestCase
@@ -18,6 +18,7 @@ class MensajesFlashTest extends UsabilidadTestCase
     /** La clave que usan los controladores debe ser la que se comparte. */
     public function test_el_aviso_de_exito_llega_a_la_pantalla(): void
     {
+        $admin = $this->usuarioConRol('Administrador');
         $estudiante = User::whereHas('roles', fn ($q) => $q->where('name', 'Estudiante'))
             ->whereDoesntHave('semilleros')
             ->first() ?? $this->usuarioConRol('Estudiante');
@@ -26,12 +27,12 @@ class MensajesFlashTest extends UsabilidadTestCase
             ->whereDoesntHave('usuarios', fn ($q) => $q->where('users.id', $estudiante->id))
             ->firstOrFail();
 
-        $this->actingAs($estudiante)
-            ->post("/semilleros/{$semillero->id}/solicitud")
+        $this->actingAs($admin)
+            ->post("/semilleros/{$semillero->id}/miembros", ['user_id' => $estudiante->id, 'otra_facultad' => true])
             ->assertSessionHasNoErrors();
 
         // El aviso viaja en la sesión hasta la siguiente pantalla.
-        $props = $this->abrirPagina($estudiante, '/semilleros', 'Aviso de éxito');
+        $props = $this->abrirPagina($admin, '/semilleros', 'Aviso de éxito');
 
         $this->assertArrayHasKey('flash', $props, 'La pantalla no recibe la sección de avisos.');
         $this->assertNotEmpty(

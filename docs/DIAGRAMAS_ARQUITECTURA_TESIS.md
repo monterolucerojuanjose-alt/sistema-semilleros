@@ -1,5 +1,7 @@
 # DIAGRAMAS DE ARQUITECTURA PARA TESIS
 
+Estos diagramas corresponden a una versión anterior. El [mapa técnico vigente](MAPA_TECNICO.md) incluye la arquitectura y las relaciones de datos actuales.
+
 Este documento contiene diagramas en Mermaid listos para copiar en la tesis, exportar como imagen o convertir a PDF. Los diagramas fueron elaborados con base en la estructura real del proyecto.
 
 ## 1. Diagrama general de arquitectura

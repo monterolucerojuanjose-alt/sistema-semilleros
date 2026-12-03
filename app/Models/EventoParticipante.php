@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Support\CatalogoAcademico;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 /**
  * ============================================================================
@@ -60,6 +63,81 @@ class EventoParticipante extends Model
 {
     use HasFactory;
 
+    public const ESTADOS_ACEPTADOS = ['aprobado', 'inscrito', 'asistio', 'no_asistio'];
+
+    public const MOTIVO_VENCIMIENTO = 'Se agotó el plazo de revisión. El evento comenzó antes de que coordinación resolviera la propuesta.';
+
+    private const PROGRAMAS_LEGADOS = [
+        'Nutricion' => 'Nutrición y Dietética',
+        'Enfermeria' => 'Enfermería',
+        'Ingenieria de Sistemas' => 'Ingeniería de Sistemas',
+        'Radiologia' => 'Tecnología en Radiodiagnóstico y Radioterapia',
+        'Ingenieria Ambiental' => 'Ingeniería Ambiental',
+        'Mecatronica' => 'Ingeniería Mecatrónica',
+        'Derecho' => 'Derecho',
+        'Terapia Ocupacional' => 'Terapia Ocupacional',
+    ];
+
+    public function scopeParaGestion(Builder $query, User $usuario): Builder
+    {
+        if ($usuario->hasRole('Administrador')) {
+            return $query;
+        }
+
+        if (! $usuario->hasRole('Coordinador') || blank($usuario->programa)) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->delPrograma($usuario->programa);
+    }
+
+    public function scopeDelPrograma(Builder $query, string $programa): Builder
+    {
+        $conexion = $query->getConnection();
+        $semillero = $conexion->table('versiones_proyecto')
+            ->join('proyectos', 'proyectos.id', '=', 'versiones_proyecto.proyecto_id')
+            ->join('semilleros', 'semilleros.id', '=', 'proyectos.semillero_id')
+            ->whereColumn('versiones_proyecto.id', 'evento_participantes.version_proyecto_id')
+            ->select('semilleros.programa');
+        $autor = $conexion->table('users')->whereColumn('users.id', 'evento_participantes.user_id')->select('users.programa');
+        $casos = str_repeat(' WHEN ? THEN ?', count(self::PROGRAMAS_LEGADOS));
+        $valoresLegados = [];
+        foreach (self::PROGRAMAS_LEGADOS as $carrera => $programaVigente) {
+            array_push($valoresLegados, $carrera, $programaVigente);
+        }
+
+        return $query->whereRaw(
+            "COALESCE(NULLIF(evento_participantes.programa_proyecto, ''), ({$semillero->toSql()}),"
+            . " CASE evento_participantes.carrera{$casos} END, ({$autor->toSql()})) = ?",
+            [...$semillero->getBindings(), ...$valoresLegados, ...$autor->getBindings(), $programa]
+        );
+    }
+
+    public function sectorAcademico(): array
+    {
+        if (filled($this->programa_proyecto)) {
+            return ['programa' => $this->programa_proyecto, 'facultad' => $this->facultad_proyecto];
+        }
+
+        return self::sectorDelProyecto($this->versionProyecto?->proyecto, $this->usuario, $this->carrera);
+    }
+
+    public static function sectorDelProyecto(?Proyecto $proyecto, ?User $autor, ?string $carrera = null): array
+    {
+        $semillero = $proyecto?->semillero;
+        $facultad = $semillero?->facultad ?? $autor?->facultad;
+        $programa = $semillero?->programa ?? self::PROGRAMAS_LEGADOS[$carrera] ?? $autor?->programa;
+
+        foreach (CatalogoAcademico::FACULTADES as $nombre => $programas) {
+            if (in_array($programa, $programas, true)) {
+                $facultad = $nombre;
+                break;
+            }
+        }
+
+        return ['programa' => $programa, 'facultad' => $facultad];
+    }
+
     /**
      * Campos que se pueden rellenar de forma masiva.
      *
@@ -70,16 +148,21 @@ class EventoParticipante extends Model
         'evento_id',
         'user_id',
         'carrera',
+        'programa_proyecto',
+        'facultad_proyecto',
         'modalidad',
         'area_participacion',
         'estado',
+        'estado_pago', // null (gratis), pendiente, pagado, pagado_sin_cupo
         'observaciones',
 
         // --- Propuesta presentada ---
         'titulo_proyecto',
         'descripcion_proyecto',
         'archivo_proyecto',
+        'version_proyecto_id',
         'participantes',
+        'formato_inscripcion',
         'intentos_envio',
 
         // --- Asignación logística, una vez admitido ---
@@ -94,6 +177,7 @@ class EventoParticipante extends Model
 
         // --- Evaluación del proyecto ---
         'evaluador_id',
+        'segundo_evaluador_id',
         'nota_final',
         'analisis_proyecto',
         'fortalezas',
@@ -114,12 +198,26 @@ class EventoParticipante extends Model
      */
     protected $casts = [
         'participantes' => 'array',
+        'formato_inscripcion' => 'array',
+        'version_proyecto_id' => 'integer',
         'fecha_revision' => 'datetime',
         'fecha_evaluacion' => 'datetime',
         'nota_final' => 'decimal:2',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
     ];
+
+    /** Órdenes de pago de esta inscripción (modalidad paga). */
+    public function pagos(): HasMany
+    {
+        return $this->hasMany(Pago::class, 'evento_participante_id');
+    }
+
+    /** La orden más reciente (si se rechazó, al reintentar se crea otra). */
+    public function pagoVigente(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(Pago::class, 'evento_participante_id')->latestOfMany();
+    }
 
     /**
      * Evento al que corresponde esta participación.
@@ -162,6 +260,61 @@ class EventoParticipante extends Model
     public function evaluador(): BelongsTo
     {
         return $this->belongsTo(User::class, 'evaluador_id');
+    }
+
+    public function segundoEvaluador(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function versionProyecto(): BelongsTo
+    {
+        return $this->belongsTo(VersionProyecto::class);
+    }
+
+    public function evaluadorIds(): array
+    {
+        return array_map('intval', array_values(array_filter([$this->evaluador_id, $this->segundo_evaluador_id])));
+    }
+
+    public function nombresEvaluadores(): ?string
+    {
+        return implode(', ', array_filter([$this->evaluador?->name, $this->segundoEvaluador?->name])) ?: null;
+    }
+
+    public function calificacionDelEvaluador(?Evaluacion $evaluacion): ?array
+    {
+        if (! $evaluacion && ($this->segundo_evaluador_id || $this->estado_evaluacion !== 'evaluado')) {
+            return null;
+        }
+
+        return [
+            'nota_final' => $evaluacion?->nota_final ?? $this->nota_final,
+            'fecha_evaluacion' => $evaluacion?->updated_at ?? $this->fecha_evaluacion,
+            'analisis_proyecto' => $evaluacion?->observaciones ?? $this->analisis_proyecto,
+            'fortalezas' => $evaluacion?->retroalimentacion_evento['fortalezas'] ?? $this->fortalezas,
+            'debilidades' => $evaluacion?->retroalimentacion_evento['debilidades'] ?? $this->debilidades,
+            'recomendaciones' => $evaluacion?->retroalimentacion_evento['recomendaciones'] ?? $this->recomendaciones,
+        ];
+    }
+
+    public function desgloseDeEvaluadores(): Collection
+    {
+        return $this->evaluaciones()
+            ->whereIn('jurado_id', $this->evaluadorIds())
+            ->where('estado', 'Evaluado')
+            ->with(['jurado:id,name', 'rubrica:id,nombre,descripcion', 'detalleEvaluaciones.criterio'])
+            ->orderBy('id')->get()
+            ->map(function (Evaluacion $evaluacion) {
+                $rubrica = $evaluacion->desglosePorCriterio();
+
+                return $rubrica ? $rubrica + [
+                    'id' => $evaluacion->id,
+                    'evaluador' => $evaluacion->jurado?->name,
+                    'nota' => $evaluacion->nota_final,
+                    'observaciones' => $evaluacion->observaciones,
+                ] : null;
+            })->filter()->values();
     }
 
     /**
@@ -306,7 +459,16 @@ class EventoParticipante extends Model
      */
     public function scopePorEvaluador($query, $evaluadorId)
     {
-        return $query->where('evaluador_id', $evaluadorId);
+        return $query->where(fn ($q) => $q->where('evaluador_id', $evaluadorId)->orWhere('segundo_evaluador_id', $evaluadorId));
+    }
+
+    public function scopeEvaluadasPor($query, int $evaluadorId)
+    {
+        return $query->where(fn ($q) => $q
+            ->whereHas('evaluaciones', fn ($nota) => $nota->where('jurado_id', $evaluadorId)->where('estado', 'Evaluado'))
+            ->orWhere(fn ($legado) => $legado->where('evaluador_id', $evaluadorId)
+                ->whereNull('segundo_evaluador_id')
+                ->where('estado_evaluacion', 'evaluado')));
     }
 
     /**
@@ -319,6 +481,16 @@ class EventoParticipante extends Model
     public function getEsCorreccionAttribute(): bool
     {
         return $this->intentos_envio > 1;
+    }
+
+    public function getRechazoPorPlazoAttribute(): bool
+    {
+        return $this->estado === 'rechazado' && $this->revisado_por === null && $this->motivo_rechazo === self::MOTIVO_VENCIMIENTO;
+    }
+
+    public function puedeCancelar(Evento $evento): bool
+    {
+        return $this->estado === 'pendiente' && $evento->estado_dinamico === 'activo';
     }
 
     /**

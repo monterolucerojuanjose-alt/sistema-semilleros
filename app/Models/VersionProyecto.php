@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * ============================================================================
@@ -32,6 +33,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class VersionProyecto extends Model
 {
+    public const REVISADA = 'revisado';
+
+    public const APROBADA_PARA_EVENTOS = 'aprobado';
+
     /**
      * Nombre real de la tabla. En singular el nombre del modelo es
      * «VersionProyecto», y Laravel buscaría «version_proyectos».
@@ -39,6 +44,15 @@ class VersionProyecto extends Model
      * @var string
      */
     protected $table = 'versiones_proyecto';
+
+    protected $hidden = ['retroalimentacion_archivo'];
+
+    protected $appends = ['nombre_retroalimentacion'];
+
+    public function getNombreRetroalimentacionAttribute(): ?string
+    {
+        return $this->retroalimentacion_archivo ? basename($this->retroalimentacion_archivo) : null;
+    }
 
     /**
      * Campos que se pueden rellenar de forma masiva.
@@ -64,6 +78,7 @@ class VersionProyecto extends Model
     protected $casts = [
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
+        'revisado_en' => 'datetime',
     ];
 
     /**
@@ -74,6 +89,15 @@ class VersionProyecto extends Model
     public function proyecto(): BelongsTo
     {
         return $this->belongsTo(Proyecto::class);
+    }
+
+    public function postulacionesVigentes(): HasMany
+    {
+        return $this->hasMany(EventoParticipante::class, 'version_proyecto_id')
+            ->whereNotIn('estado', ['rechazado', 'cancelado'])
+            ->whereHas('evento', fn ($evento) => $evento
+                ->where('estado', '!=', 'finalizado')
+                ->where(fn ($fechas) => $fechas->whereNull('fecha_fin')->orWhere('fecha_fin', '>=', now())));
     }
 
     /**

@@ -12,6 +12,7 @@ defineProps({
     status: {
         type: String,
     },
+    mostrarDatosAcademicos: Boolean,
 });
 
 const user = usePage().props.auth.user;
@@ -20,6 +21,10 @@ const form = useForm({
     name: user.name,
     email: user.email,
 });
+
+const submit = () => {
+    form.patch(route('profile.update'));
+};
 </script>
 
 <template>
@@ -30,12 +35,12 @@ const form = useForm({
             </h2>
 
             <p class="mt-1 text-sm text-gray-600">
-                Actualiza tu nombre y correo electrónico.
+                Actualiza tu nombre y correo.
             </p>
         </header>
 
         <form
-            @submit.prevent="form.patch(route('profile.update'))"
+            @submit.prevent="submit"
             class="mt-6 space-y-6"
         >
             <div>
@@ -47,7 +52,6 @@ const form = useForm({
                     class="mt-1 block w-full"
                     v-model="form.name"
                     required
-                    autofocus
                     autocomplete="name"
                 />
 
@@ -67,6 +71,20 @@ const form = useForm({
                 />
 
                 <InputError class="mt-2" :message="form.errors.email" />
+            </div>
+
+            <div v-if="mostrarDatosAcademicos">
+                <dl class="grid gap-4 rounded-lg bg-gray-50 p-4 text-sm sm:grid-cols-2">
+                    <div>
+                        <dt class="font-medium text-gray-700">Facultad</dt>
+                        <dd class="mt-1 text-gray-900">{{ user.facultad || 'Sin asignar' }}</dd>
+                    </div>
+                    <div>
+                        <dt class="font-medium text-gray-700">Programa</dt>
+                        <dd class="mt-1 text-gray-900">{{ user.programa || 'Sin asignar' }}</dd>
+                    </div>
+                </dl>
+                <p class="mt-2 text-sm text-gray-600">Para corregir estos datos, contacta al administrador.</p>
             </div>
 
             <div v-if="mustVerifyEmail && user.email_verified_at === null">

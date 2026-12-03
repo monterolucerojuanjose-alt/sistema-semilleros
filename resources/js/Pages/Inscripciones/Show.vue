@@ -2,8 +2,10 @@
     <AppLayout title="Detalle de Inscripción">
         <template #header>
             <div class="flex items-center">
+                <!-- La flecha lleva a la lista que le corresponde a cada rol:
+                     el estudiante vuelve a «Mis inscripciones». -->
                 <Link
-                    :href="route('inscripciones.index')"
+                    :href="rutaVolver"
                     class="mr-4 text-gray-600 hover:text-gray-900"
                 >
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -89,8 +91,11 @@
 
                         <!-- Acciones -->
                         <div class="flex flex-wrap gap-4">
-                            <!-- Descargar comprobante -->
-                            <Link
+                            <!-- Descargar comprobante.
+                                 Es un <a> normal y no un <Link> de Inertia: el
+                                 servidor responde con un archivo PDF, no con una
+                                 pantalla, y <Link> mostraba un error al recibirlo. -->
+                            <a
                                 :href="route('inscripciones.comprobante', inscripcion.id)"
                                 class="inline-flex items-center px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-sm font-medium rounded-md transition-colors duration-200"
                             >
@@ -98,7 +103,7 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                                 </svg>
                                 Descargar Comprobante
-                            </Link>
+                            </a>
 
                             <!-- Actualizar estado (solo para coordinadores y administradores) -->
                             <button
@@ -182,6 +187,7 @@
 </template>
 
 <script setup>
+import { confirmarAccion } from '@/utils/confirmacion';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import { Head, Link, useForm, router } from '@inertiajs/vue3';
 import { ref, computed } from 'vue';
@@ -204,6 +210,11 @@ const canUpdateEstado = computed(() => {
     );
 });
 
+// Administrador y coordinador vuelven a la lista general; el resto, a la suya.
+const rutaVolver = computed(() =>
+    canUpdateEstado.value ? route('inscripciones.index') : route('mis-inscripciones')
+);
+
 const canCancel = computed(() => {
     if (props.auth.user.roles.some(role => role.name === 'Administrador')) {
         return true;
@@ -219,8 +230,13 @@ const updateEstado = () => {
     });
 };
 
-const confirmCancel = () => {
-    if (confirm('¿Estás seguro de que quieres cancelar esta inscripción?')) {
+const confirmCancel = async () => {
+    if (await confirmarAccion({
+        titulo: 'Cancelar inscripción',
+        mensaje: '¿Quieres retirar esta inscripción?',
+        accion: 'Cancelar inscripción',
+        peligrosa: true,
+    })) {
         router.delete(route('inscripciones.destroy', props.inscripcion.id));
     }
 };

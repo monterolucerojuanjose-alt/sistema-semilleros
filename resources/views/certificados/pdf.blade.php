@@ -55,6 +55,15 @@
         }
 
         .logo { width: 22mm; height: 22mm; }
+        /* Logo oficial horizontal: Universidad Mariana · Acreditada en Alta Calidad. */
+        .logo-institucional { width: 62mm; height: auto; }
+        /* Sello de la universidad como marca de agua, centrado y muy tenue. */
+        .sello-fondo {
+            position: absolute;
+            top: 45mm; left: 0; right: 0;
+            text-align: center;
+        }
+        .sello-fondo img { width: 120mm; height: 120mm; opacity: 0.06; }
         .institucion {
             margin-top: 3mm;
             font-size: 15pt;
@@ -125,7 +134,7 @@
            contenedor y la tabla queda en flujo normal dentro de él. */
         .pie {
             position: absolute;
-            top: 163mm; left: 26mm; right: 26mm;
+            top: 166mm; left: 26mm; right: 26mm;
         }
         table.firmas {
             width: 100%;
@@ -148,12 +157,16 @@
         .verificacion {
             border: 0.6pt solid #cbd5e1;
             background-color: #f8fafc;
-            padding: 3mm 4mm;
+            padding: 2mm 3mm;
             margin: 0 14mm;
         }
         .verificacion .etiqueta { font-size: 7pt; letter-spacing: 1pt; color: #64748b; text-transform: uppercase; }
-        .verificacion .codigo { font-size: 12pt; font-weight: bold; letter-spacing: 1pt; color: #1e3a8a; }
+        .verificacion .codigo { font-size: 10pt; font-weight: bold; letter-spacing: 0.5pt; color: #1e3a8a; white-space: nowrap; }
         .verificacion .nota { font-size: 6.5pt; color: #94a3b8; margin-top: 1mm; }
+        /* QR de verificación pública, a la izquierda del código. */
+        table.verificacion-tabla { width: 100%; border-collapse: collapse; }
+        table.verificacion-tabla td { vertical-align: middle; padding: 0; text-align: left; }
+        .qr { width: 20mm; height: 20mm; }
 
         /* Un certificado revocado se puede consultar, pero no debe poder
            pasar por válido: se marca en diagonal sobre todo el documento. */
@@ -175,11 +188,20 @@
     <div class="marco-interior"></div>
     <div class="franja"></div>
 
+    @if(!empty($sello))
+        <div class="sello-fondo"><img src="{{ $sello }}" alt=""></div>
+    @endif
+
     <div class="contenido">
-        @if(!empty($logo))
-            <img class="logo" src="{{ $logo }}" alt="">
+        @if(!empty($logoInstitucional))
+            {{-- Logo oficial: ya incluye el nombre de la universidad. --}}
+            <img class="logo-institucional" src="{{ $logoInstitucional }}" alt="Universidad Mariana - Acreditada en Alta Calidad">
+        @else
+            @if(!empty($logo))
+                <img class="logo" src="{{ $logo }}" alt="">
+            @endif
+            <div class="institucion">UNIVERSIDAD MARIANA</div>
         @endif
-        <div class="institucion">UNIVERSIDAD MARIANA</div>
         <div class="sistema">Sistema de Gestión de Semilleros de Investigación</div>
 
         <div class="titulo">CERTIFICADO</div>
@@ -220,9 +242,18 @@
                 </td>
                 <td>
                     <div class="verificacion">
-                        <div class="etiqueta">Código de verificación</div>
-                        <div class="codigo">{{ $certificado->codigo }}</div>
-                        <div class="nota">Este código identifica el certificado en el sistema.</div>
+                        <table class="verificacion-tabla">
+                            <tr>
+                                @if(!empty($qr))
+                                    <td style="width: 26mm;"><img class="qr" src="{{ $qr }}" alt="QR de verificación"></td>
+                                @endif
+                                <td>
+                                    <div class="etiqueta">Código de verificación</div>
+                                    <div class="codigo">{{ $certificado->codigo }}</div>
+                                    <div class="nota">Escanee el QR para verificarlo en línea.</div>
+                                </td>
+                            </tr>
+                        </table>
                     </div>
                 </td>
             </tr>

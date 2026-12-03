@@ -48,7 +48,7 @@ class EstadoInscripcionMail extends Mailable
     public function content(): Content
     {
         return new Content(
-            view: 'emails.estado-inscripcion',
+            markdown: 'emails.estado-inscripcion',
             with: [
                 'inscripcion' => $this->inscripcion,
                 'estadoAnterior' => $this->estadoAnterior,

@@ -10,6 +10,10 @@ use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Concerns\WithStrictNullComparison;
 use Maatwebsite\Excel\Concerns\WithTitle;
+use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
+use PhpOffice\PhpSpreadsheet\Cell\Cell;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Cell\DefaultValueBinder;
 
 /**
  * Base de las exportaciones del módulo Reportes.
@@ -24,7 +28,7 @@ use Maatwebsite\Excel\Concerns\WithTitle;
  * librería lo trata como vacío y un semillero sin integrantes salía con la
  * celda en blanco en lugar de «0».
  */
-abstract class ReporteExport implements FromCollection, WithHeadings, WithMapping, WithTitle, WithEvents, ShouldAutoSize, WithStrictNullComparison
+abstract class ReporteExport extends DefaultValueBinder implements FromCollection, WithHeadings, WithMapping, WithTitle, WithEvents, ShouldAutoSize, WithStrictNullComparison, WithCustomValueBinder
 {
     use Concerns\DaFormatoAlaHoja;
 
@@ -40,6 +44,17 @@ abstract class ReporteExport implements FromCollection, WithHeadings, WithMappin
     public function collection(): Collection
     {
         return $this->registros->values();
+    }
+
+    public function bindValue(Cell $cell, $value): bool
+    {
+        if (is_string($value)) {
+            $cell->setValueExplicit($value, DataType::TYPE_STRING);
+
+            return true;
+        }
+
+        return parent::bindValue($cell, $value);
     }
 
     protected function siguienteNumero(): int

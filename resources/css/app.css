@@ -159,16 +159,20 @@
         padding-bottom: env(safe-area-inset-bottom);
     }
 
+    /* «backwards» y no «both»: al terminar, la animación deja de aplicarse.
+       Con «both» el transform quedaba activo para siempre y convertía el
+       contenedor en referencia de los elementos «fixed»: las ventanas modales
+       de las páginas se recortaban al área del contenido. */
     .animar-entrada {
-        animation: aparecer 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+        animation: aparecer 0.5s cubic-bezier(0.16, 1, 0.3, 1) backwards;
     }
 
     .animar-escala {
-        animation: aparecerEscala 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+        animation: aparecerEscala 0.4s cubic-bezier(0.16, 1, 0.3, 1) backwards;
     }
 
     .animar-lateral {
-        animation: deslizarDesdeIzquierda 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+        animation: deslizarDesdeIzquierda 0.45s cubic-bezier(0.16, 1, 0.3, 1) backwards;
     }
 
     .animar-latido {

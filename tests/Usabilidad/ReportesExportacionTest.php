@@ -101,7 +101,7 @@ class ReportesExportacionTest extends UsabilidadTestCase
     {
         $coordinador = $this->coordinador();
 
-        foreach (['semilleros', 'proyectos', 'eventos', 'inscripciones', 'participantes'] as $tipo) {
+        foreach (['semilleros', 'proyectos', 'eventos', 'inscripciones', 'participantes', 'postulaciones'] as $tipo) {
             foreach (['excel', 'pdf'] as $formato) {
                 $respuesta = $this->actingAs($coordinador)->post('/reportes/exportar', [
                     'tipo_reporte' => $tipo,

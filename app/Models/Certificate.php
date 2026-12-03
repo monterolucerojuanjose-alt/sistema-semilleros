@@ -21,18 +21,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *     y el más completo: registra quién emitió el certificado, permite
  *     revocarlo y admite adjuntar el PDF firmado.
  *
- *     Existe además el modelo Certificado (→ tabla «certificados»), anterior,
- *     que es el que siguen consultando el panel principal y los informes.
+ *     El sistema antiguo (modelo Certificado, tabla «certificados») se
+ *     eliminó el 1 de diciembre de 2026: el panel, los informes y las fichas
+ *     de usuario cuentan ya esta tabla.
  *
- *     Consecuencia práctica: los certificados emitidos desde la pantalla no
- *     se reflejan en las cifras del panel ni en los informes, porque esas
- *     pantallas cuentan la otra tabla.
- *
- *     Unificar ambos sistemas exige migrar los datos y reapuntar las
- *     consultas del panel y de los informes. Ver también Certificado.
- *
- * A diferencia del sistema anterior, aquí el PDF no se genera a partir de una
- * plantilla: se sube ya elaborado y firmado, y el modelo guarda su ruta.
+ * El PDF se genera con la plantilla institucional (App\Support\PdfCertificado),
+ * salvo que el administrador suba uno ya firmado; en ese caso se guarda su ruta.
  *
  * Tabla asociada: certificates
  *
@@ -360,5 +354,24 @@ class Certificate extends Model
     public function getEstadoFormateadoAttribute(): string
     {
         return self::ESTADOS[$this->estado] ?? ucfirst((string) $this->estado);
+    }
+
+    /**
+     * Certificados que puede gestionar un usuario: el administrador, todos;
+     * el coordinador, solo los de estudiantes de SU programa (o de su
+     * facultad si no tiene programa registrado).
+     */
+    public function scopeParaGestion($query, User $usuario)
+    {
+        if ($usuario->hasRole('Administrador')) {
+            return $query;
+        }
+        if (! $usuario->hasRole('Coordinador')) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->whereHas('usuario', fn ($u) => filled($usuario->programa)
+            ? $u->where('programa', $usuario->programa)
+            : $u->where('facultad', $usuario->facultad ?? '__sin_facultad__'));
     }
 }
